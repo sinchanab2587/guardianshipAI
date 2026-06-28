@@ -1,0 +1,2056 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Guardianship.AI — Digital Wellness Hub</title>
+
+<!-- Google Identity Services (OAuth 2.0 for Gmail) -->
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+
+<!-- Firebase loaded via ES module imports in the script below -->
+
+<style>
+:root {
+  --bg:#0D1117; --surface:#161B22; --surface2:#1C2333; --border:#30363D;
+  --teal:#02C39A; --teal-dim:#028090; --teal-glow:rgba(2,195,154,0.15);
+  --text:#E6EDF3; --muted:#8B949E;
+  --danger:#F85149; --warning:#D29922; --safe:#3FB950; --info:#58A6FF;
+  --purple:#7C3AED; --orange:#F97316;
+  --radius:12px; --radius-sm:8px;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;font-size:14px;}
+
+/* ── AUTH ── */
+#auth-screen{display:flex;align-items:center;justify-content:center;min-height:100vh;padding:20px;
+  background:radial-gradient(ellipse at 60% 10%,rgba(2,195,154,.08) 0%,transparent 60%),
+             radial-gradient(ellipse at 10% 80%,rgba(2,128,144,.06) 0%,transparent 50%),var(--bg);}
+.auth-card{background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:40px 36px;width:100%;max-width:440px;box-shadow:0 24px 64px rgba(0,0,0,.5);}
+.auth-logo{text-align:center;margin-bottom:28px;}
+.auth-logo-icon{width:60px;height:60px;border-radius:18px;background:linear-gradient(135deg,var(--teal-dim),var(--teal));display:inline-flex;align-items:center;justify-content:center;font-weight:900;font-size:13px;color:#0D1117;letter-spacing:.3px;margin-bottom:12px;}
+.auth-logo h1{font-size:24px;font-weight:800;}
+.auth-logo h1 span{color:var(--teal);}
+.auth-logo p{font-size:12px;color:var(--muted);margin-top:5px;line-height:1.5;}
+.auth-divider{text-align:center;position:relative;margin:18px 0;}
+.auth-divider::before{content:'';position:absolute;top:50%;left:0;right:0;height:1px;background:var(--border);}
+.auth-divider span{background:var(--surface);padding:0 12px;font-size:11px;color:var(--muted);position:relative;}
+.auth-error{background:rgba(248,81,73,.1);border:1px solid rgba(248,81,73,.3);border-radius:var(--radius-sm);padding:10px 14px;font-size:12px;color:var(--danger);margin-bottom:12px;display:none;}
+.auth-field{margin-bottom:14px;}
+.auth-field label{display:block;font-size:11px;color:var(--muted);margin-bottom:5px;font-weight:600;text-transform:uppercase;letter-spacing:.6px;}
+.auth-field input{width:100%;background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:var(--radius-sm);padding:11px 14px;font-size:13px;outline:none;transition:border .15s;}
+.auth-field input:focus{border-color:var(--teal);}
+.auth-tabs{display:flex;background:var(--surface2);border-radius:var(--radius-sm);padding:3px;margin-bottom:24px;}
+.auth-tab{flex:1;padding:8px;text-align:center;font-size:13px;font-weight:600;border-radius:6px;cursor:pointer;color:var(--muted);border:none;background:none;transition:all .2s;}
+.auth-tab.active{background:var(--surface);color:var(--text);box-shadow:0 1px 4px rgba(0,0,0,.4);}
+.btn-auth{width:100%;padding:12px;border-radius:var(--radius-sm);font-size:14px;font-weight:700;cursor:pointer;border:none;transition:all .15s;margin-bottom:10px;}
+.btn-auth-primary{background:var(--teal);color:#0D1117;}
+.btn-auth-primary:hover{background:#00b389;}
+.btn-auth-primary:disabled{opacity:.55;cursor:not-allowed;}
+.btn-google{background:var(--surface2);color:var(--text);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:12px;border-radius:var(--radius-sm);font-size:14px;font-weight:600;cursor:pointer;transition:all .15s;margin-bottom:10px;}
+.btn-google:hover{background:var(--border);}
+
+/* Gmail auto-link notice */
+.gmail-link-notice{background:rgba(2,195,154,.08);border:1px solid rgba(2,195,154,.25);border-radius:var(--radius-sm);padding:12px 14px;font-size:12px;color:var(--teal);margin-bottom:16px;line-height:1.6;display:flex;gap:10px;align-items:flex-start;}
+.gmail-link-notice .ni{font-size:16px;flex-shrink:0;margin-top:1px;}
+
+/* ── MAIN APP ── */
+#app-screen{display:none;}
+.app{display:flex;min-height:100vh;}
+.sidebar{width:240px;flex-shrink:0;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;position:sticky;top:0;height:100vh;overflow-y:auto;}
+.main{flex:1;overflow-y:auto;}
+.logo{padding:20px 18px 16px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--border);}
+.logo-icon{width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,var(--teal-dim),var(--teal));display:flex;align-items:center;justify-content:center;font-weight:900;font-size:11px;color:#0D1117;flex-shrink:0;}
+.logo-text{font-weight:800;font-size:14px;line-height:1.2;}
+.logo-ai{color:var(--teal);}
+.logo-sub{font-size:10px;color:var(--muted);letter-spacing:.8px;text-transform:uppercase;margin-top:1px;}
+
+/* Gmail account chip in sidebar */
+.gmail-chip{margin:10px 10px 0;padding:10px 12px;background:var(--surface2);border:1px solid rgba(2,195,154,.3);border-radius:var(--radius-sm);display:flex;align-items:center;gap:9px;}
+.gmail-avatar{width:30px;height:30px;border-radius:50%;overflow:hidden;flex-shrink:0;background:linear-gradient(135deg,var(--teal-dim),var(--teal));display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:#0D1117;}
+.gmail-avatar img{width:100%;height:100%;object-fit:cover;}
+.gmail-info{flex:1;overflow:hidden;}
+.gmail-name{font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.gmail-email{font-size:10px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.gmail-badge{font-size:9px;background:rgba(2,195,154,.15);color:var(--teal);border:1px solid rgba(2,195,154,.3);border-radius:10px;padding:1px 6px;margin-top:2px;display:inline-block;font-weight:600;letter-spacing:.3px;}
+
+nav{padding:12px 10px;flex:1;}
+.nav-section-label{font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);padding:8px 10px 4px;font-weight:600;}
+.nav-item{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:var(--radius-sm);cursor:pointer;color:var(--muted);font-size:13px;font-weight:500;transition:all .15s;user-select:none;border:none;background:none;width:100%;text-align:left;}
+.nav-item:hover{background:var(--surface2);color:var(--text);}
+.nav-item.active{background:var(--teal-glow);color:var(--teal);}
+.nav-item .icon{width:16px;text-align:center;font-size:15px;}
+.nav-badge{margin-left:auto;background:var(--danger);color:#fff;font-size:10px;padding:1px 6px;border-radius:20px;font-weight:700;}
+.sidebar-footer{padding:14px 18px;border-top:1px solid var(--border);font-size:11px;color:var(--muted);}
+
+/* Location bar */
+.location-bar{display:flex;align-items:center;gap:8px;padding:8px 14px;background:var(--surface2);border-bottom:1px solid var(--border);font-size:11px;color:var(--muted);}
+.loc-time{font-weight:600;color:var(--teal);font-family:monospace;font-size:12px;}
+
+/* Pages */
+.page{display:none;padding:32px;max-width:940px;}
+.page.active{display:block;}
+.page-header{margin-bottom:28px;}
+.page-header h1{font-size:22px;font-weight:700;}
+.page-header p{color:var(--muted);margin-top:4px;font-size:13px;}
+
+/* Cards */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px;margin-bottom:16px;}
+.card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;}
+.card-title{font-weight:600;font-size:14px;display:flex;align-items:center;gap:8px;}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;}
+.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:20px;}
+.grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px;}
+
+.stat{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px 20px;}
+.stat-value{font-size:28px;font-weight:700;color:var(--teal);}
+.stat-label{font-size:11px;color:var(--muted);margin-top:2px;text-transform:uppercase;letter-spacing:.5px;}
+
+/* Toggle */
+.toggle-row{display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--border);}
+.toggle-row:last-child{border-bottom:none;padding-bottom:0;}
+.toggle-info h4{font-size:13px;font-weight:500;}
+.toggle-info p{font-size:11px;color:var(--muted);margin-top:2px;}
+.toggle{position:relative;display:inline-block;width:40px;height:22px;flex-shrink:0;}
+.toggle input{opacity:0;width:0;height:0;}
+.toggle-slider{position:absolute;inset:0;background:var(--surface2);border-radius:22px;cursor:pointer;transition:.2s;border:1px solid var(--border);}
+.toggle-slider:before{content:'';position:absolute;width:16px;height:16px;left:2px;top:2px;background:var(--muted);border-radius:50%;transition:.2s;}
+.toggle input:checked+.toggle-slider{background:var(--teal);border-color:var(--teal);}
+.toggle input:checked+.toggle-slider:before{transform:translateX(18px);background:#0D1117;}
+
+/* Inputs */
+.input-row{display:flex;gap:8px;margin-bottom:12px;}
+input[type="text"],input[type="email"],input[type="number"],select,textarea{background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:var(--radius-sm);padding:9px 12px;font-size:13px;outline:none;transition:border .15s;}
+input[type="text"]:focus,input[type="email"]:focus,input[type="number"]:focus,select:focus,textarea:focus{border-color:var(--teal);}
+input[type="text"],input[type="email"]{flex:1;}
+
+.btn{padding:9px 16px;border-radius:var(--radius-sm);font-size:13px;font-weight:600;cursor:pointer;border:none;transition:all .15s;white-space:nowrap;}
+.btn:disabled{opacity:.5;cursor:not-allowed;}
+.btn-primary{background:var(--teal);color:#0D1117;}
+.btn-primary:hover:not(:disabled){background:#00b389;}
+.btn-ghost{background:var(--surface2);color:var(--text);border:1px solid var(--border);}
+.btn-ghost:hover{background:var(--border);}
+.btn-danger{background:rgba(248,81,73,.12);color:var(--danger);border:1px solid rgba(248,81,73,.3);}
+.btn-danger:hover{background:rgba(248,81,73,.2);}
+.btn-warning{background:rgba(210,153,34,.12);color:var(--warning);border:1px solid rgba(210,153,34,.3);}
+.btn-sm{padding:5px 10px;font-size:11px;}
+.btn-purple{background:rgba(124,58,237,.15);color:#a78bfa;border:1px solid rgba(124,58,237,.3);}
+
+/* Tags */
+.tag{display:inline-flex;align-items:center;gap:4px;background:var(--surface2);border:1px solid var(--border);border-radius:20px;padding:3px 10px;font-size:11px;color:var(--muted);}
+.tag .remove{cursor:pointer;color:var(--muted);font-size:13px;line-height:1;}
+.tag .remove:hover{color:var(--danger);}
+.tags-container{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;}
+
+/* List items */
+.list-item{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--border);}
+.list-item:last-child{border-bottom:none;padding-bottom:0;}
+.list-item-icon{width:32px;height:32px;border-radius:var(--radius-sm);flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:14px;}
+.icon-red{background:rgba(248,81,73,.12);}
+.icon-teal{background:var(--teal-glow);}
+.icon-warn{background:rgba(210,153,34,.12);}
+.icon-purple{background:rgba(124,58,237,.12);}
+.list-item-text{flex:1;}
+.list-item-text strong{display:block;font-size:13px;}
+.list-item-text span{font-size:11px;color:var(--muted);}
+.list-item-actions{display:flex;gap:6px;}
+
+.empty{text-align:center;padding:32px 0;color:var(--muted);}
+.empty .empty-icon{font-size:32px;margin-bottom:8px;}
+.empty p{font-size:13px;}
+.section-label{font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);font-weight:600;margin-bottom:12px;}
+.info-box{background:var(--teal-glow);border:1px solid rgba(2,195,154,.25);border-radius:var(--radius-sm);padding:10px 14px;font-size:12px;color:var(--teal);margin-bottom:16px;line-height:1.6;}
+
+/* Focus banner */
+.focus-banner{background:linear-gradient(135deg,var(--teal-dim),var(--teal));border-radius:var(--radius);padding:20px 24px;display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;color:#0D1117;}
+.focus-banner h3{font-size:15px;font-weight:700;}
+.focus-banner p{font-size:12px;opacity:.75;margin-top:2px;}
+.focus-timer{font-size:28px;font-weight:800;font-family:monospace;}
+
+/* ── Gmail Inbox Panel ── */
+.gmail-inbox-header{display:flex;align-items:center;gap:12px;padding:14px 16px;background:var(--surface2);border-radius:var(--radius-sm);margin-bottom:14px;border:1px solid rgba(2,195,154,.2);}
+.gmail-inbox-header .g-avatar{width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,var(--teal-dim),var(--teal));display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;color:#0D1117;overflow:hidden;flex-shrink:0;}
+.gmail-inbox-header .g-avatar img{width:100%;height:100%;object-fit:cover;}
+.gmail-inbox-header .g-meta{flex:1;}
+.gmail-inbox-header .g-name{font-size:13px;font-weight:600;}
+.gmail-inbox-header .g-email{font-size:11px;color:var(--muted);}
+.gmail-inbox-header .g-status{font-size:11px;color:var(--teal);font-weight:600;}
+
+.email-item{display:flex;align-items:flex-start;gap:12px;padding:12px 14px;border-radius:var(--radius-sm);border:1px solid var(--border);margin-bottom:8px;background:var(--surface);cursor:pointer;transition:border-color .15s;}
+.email-item:hover{border-color:var(--border);background:var(--surface2);}
+.email-item.unread{border-left:3px solid var(--teal);background:rgba(2,195,154,.04);}
+.email-item.snoozed{border-left:3px solid var(--warning);opacity:.7;}
+.email-item.filtered{border-left:3px solid var(--danger);opacity:.6;}
+.email-sender-icon{width:34px;height:34px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:#0D1117;}
+.email-meta{flex:1;min-width:0;}
+.email-from{font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.email-subject{font-size:13px;font-weight:500;margin:2px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.email-preview{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.email-time{font-size:10px;color:var(--muted);flex-shrink:0;text-align:right;}
+.email-actions{display:flex;gap:4px;margin-top:6px;}
+.pill{display:inline-flex;align-items:center;gap:3px;border-radius:10px;padding:2px 8px;font-size:10px;font-weight:600;}
+.pill-work{background:rgba(88,166,255,.15);color:var(--info);}
+.pill-personal{background:rgba(63,185,80,.15);color:var(--safe);}
+.pill-snoozed{background:rgba(210,153,34,.15);color:var(--warning);}
+.pill-filtered{background:rgba(248,81,73,.15);color:var(--danger);}
+
+/* ── Meet Panel ── */
+.meet-item{display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:var(--radius-sm);border:1px solid var(--border);margin-bottom:8px;background:var(--surface);}
+.meet-item.live{border-color:var(--danger);background:rgba(248,81,73,.04);}
+.meet-item.upcoming{border-color:var(--info);background:rgba(88,166,255,.04);}
+.meet-time-col{text-align:center;flex-shrink:0;width:52px;}
+.meet-time{font-size:13px;font-weight:700;color:var(--teal);font-family:monospace;}
+.meet-duration{font-size:10px;color:var(--muted);}
+.meet-info{flex:1;}
+.meet-title{font-size:13px;font-weight:600;}
+.meet-participants{font-size:11px;color:var(--muted);margin-top:2px;}
+.live-dot{width:8px;height:8px;border-radius:50%;background:var(--danger);animation:pulse 1.4s infinite;}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1);}50%{opacity:.5;transform:scale(1.3);}}
+
+/* ── Screen Time ── */
+.screen-bar-row{display:flex;align-items:center;gap:10px;margin-bottom:10px;}
+.screen-bar-label{font-size:12px;color:var(--text);width:90px;flex-shrink:0;}
+.screen-bar-track{flex:1;height:8px;background:var(--surface2);border-radius:4px;overflow:hidden;}
+.screen-bar-fill{height:100%;border-radius:4px;transition:width .5s ease;}
+.screen-bar-value{font-size:11px;color:var(--muted);width:40px;text-align:right;flex-shrink:0;}
+
+/* ── Mood / AI ── */
+.mood-meter{display:flex;gap:8px;margin-bottom:16px;}
+.mood-btn{flex:1;padding:10px 6px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--surface2);cursor:pointer;text-align:center;transition:all .15s;font-size:11px;color:var(--muted);}
+.mood-btn:hover{border-color:var(--teal);color:var(--text);}
+.mood-btn.selected{border-color:var(--teal);background:var(--teal-glow);color:var(--teal);}
+.mood-btn .mood-emoji{font-size:20px;display:block;margin-bottom:4px;}
+.burnout-bar-wrap{background:var(--surface2);border-radius:var(--radius);overflow:hidden;height:12px;margin:10px 0;}
+.burnout-bar{height:100%;border-radius:var(--radius);transition:width .6s ease,background .4s;}
+.ai-insight-card{background:linear-gradient(135deg,rgba(124,58,237,.08),rgba(2,195,154,.05));border:1px solid rgba(124,58,237,.25);border-radius:var(--radius);padding:16px;margin-bottom:12px;}
+.ai-insight-card .ai-label{font-size:10px;color:#a78bfa;font-weight:700;letter-spacing:.8px;text-transform:uppercase;margin-bottom:8px;display:flex;align-items:center;gap:6px;}
+.ai-insight-card p{font-size:13px;line-height:1.7;color:var(--text);}
+
+/* ── Snooze modal ── */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:500;display:flex;align-items:center;justify-content:center;padding:20px;}
+.modal{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:28px;max-width:400px;width:100%;}
+.modal h2{font-size:17px;font-weight:700;margin-bottom:6px;}
+.modal p{font-size:12px;color:var(--muted);margin-bottom:18px;line-height:1.6;}
+.modal-footer{display:flex;gap:8px;justify-content:flex-end;margin-top:20px;}
+.snooze-options{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px;}
+.snooze-opt{padding:10px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--surface2);cursor:pointer;text-align:center;font-size:12px;color:var(--muted);transition:all .15s;}
+.snooze-opt:hover,.snooze-opt.selected{border-color:var(--warning);color:var(--warning);background:rgba(210,153,34,.08);}
+
+/* ── Delivery preference modal ── */
+.delivery-opt:hover{border-color:var(--teal)!important;background:var(--teal-glow)!important;}
+.delivery-opt.selected{border-color:var(--teal)!important;background:var(--teal-glow)!important;box-shadow:0 0 0 2px rgba(2,195,154,.2);}
+.delivery-opt.selected div:nth-child(2){color:var(--teal)!important;}
+.rate-limit-banner{background:rgba(249,115,22,.08);border:1px solid rgba(249,115,22,.35);border-radius:var(--radius-sm);padding:10px 14px;font-size:12px;color:var(--orange);margin-bottom:10px;display:flex;align-items:center;gap:8px;animation:fadeIn .3s ease;}
+@keyframes fadeIn{from{opacity:0;transform:translateY(-4px);}to{opacity:1;transform:translateY(0);}}
+
+/* ── Toast ── */
+#toast{position:fixed;bottom:24px;right:24px;background:var(--surface);border:1px solid var(--teal);color:var(--text);padding:12px 18px;border-radius:var(--radius-sm);font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.4);transform:translateY(80px);opacity:0;transition:all .3s;z-index:9999;display:flex;align-items:center;gap:8px;max-width:320px;}
+#toast.show{transform:translateY(0);opacity:1;}
+#toast.error{border-color:var(--danger);}
+
+/* ── Schedule ── */
+.schedule-slot{display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:var(--radius-sm);border:1px solid var(--border);margin-bottom:8px;background:var(--surface2);}
+.schedule-slot .time{font-size:12px;color:var(--teal);font-weight:600;min-width:80px;}
+
+/* Spinner */
+.spinner{width:16px;height:16px;border:2px solid rgba(2,195,154,.3);border-top-color:var(--teal);border-radius:50%;animation:spin .7s linear infinite;display:inline-block;vertical-align:middle;}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+::-webkit-scrollbar{width:6px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px;}
+
+@media(max-width:700px){
+  .sidebar{width:56px;}
+  .sidebar .logo-text,.sidebar .logo-sub,.nav-item span,.nav-section-label,.sidebar-footer,.gmail-chip{display:none;}
+  .nav-item{justify-content:center;padding:10px;}
+  .page{padding:20px 16px;}
+  .grid-2,.grid-3,.grid-4{grid-template-columns:1fr;}
+  .focus-banner{flex-direction:column;gap:12px;}
+}
+</style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════
+     AUTH SCREEN
+══════════════════════════════════════════ -->
+<div id="auth-screen">
+  <div class="auth-card">
+    <div class="auth-logo">
+      <div class="auth-logo-icon">G.AI</div>
+      <h1>Guardianship<span>.AI</span></h1>
+      <p>Your AI-powered mental wellness shield for work-life balance</p>
+    </div>
+
+    <div class="gmail-link-notice">
+      <span class="ni">📧</span>
+      <span>Sign in with Google to <strong>automatically link your Gmail inbox</strong> and Google Meet — no extra setup needed.</span>
+    </div>
+
+    <div id="auth-error" class="auth-error"></div>
+
+    <button class="btn-google" onclick="doGoogleSignIn()">
+      <svg width="18" height="18" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.2l6.7-6.7C35.7 2.5 30.2 0 24 0 14.8 0 6.9 5.4 3 13.3l7.8 6C12.7 13 17.9 9.5 24 9.5z"/><path fill="#34A853" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v8.5h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4 6.9-10 6.9-17z"/><path fill="#FBBC05" d="M10.8 28.7A14.5 14.5 0 0 1 9.5 24c0-1.6.3-3.2.8-4.7L2.5 13.3A24 24 0 0 0 0 24c0 3.8.9 7.4 2.5 10.6l8.3-5.9z"/><path fill="#4285F4" d="M24 48c6.2 0 11.4-2 15.2-5.5l-7.5-5.8c-2 1.4-4.6 2.2-7.7 2.2-6.1 0-11.3-4.1-13.2-9.7l-8.3 5.9C6.9 42.6 14.8 48 24 48z"/></svg>
+      Continue with Google — links Gmail automatically
+    </button>
+
+    <div class="auth-divider"><span>or use email</span></div>
+
+    <div class="auth-tabs">
+      <button class="auth-tab active" id="tab-signin" onclick="switchTab('signin')">Sign in</button>
+      <button class="auth-tab" id="tab-signup" onclick="switchTab('signup')">Create account</button>
+    </div>
+
+    <div id="form-signin">
+      <div class="auth-field"><label>Email</label><input type="email" id="si-email" placeholder="you@email.com"></div>
+      <div class="auth-field"><label>Password</label><input type="password" id="si-pass" placeholder="••••••••"></div>
+      <button class="btn-auth btn-auth-primary" onclick="doEmailSignIn()">Sign in</button>
+    </div>
+
+    <div id="form-signup" style="display:none">
+      <div class="auth-field"><label>Full name</label><input type="text" id="su-name" placeholder="Your name"></div>
+      <div class="auth-field"><label>Email</label><input type="email" id="su-email" placeholder="you@email.com"></div>
+      <div class="auth-field"><label>Password</label><input type="password" id="su-pass" placeholder="Min 6 characters"></div>
+      <button class="btn-auth btn-auth-primary" onclick="doEmailSignUp()">Create account</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     MAIN APP
+══════════════════════════════════════════ -->
+<div id="app-screen">
+<div class="app">
+
+<aside class="sidebar">
+  <div class="logo">
+    <div class="logo-icon">G.AI</div>
+    <div>
+      <div class="logo-text">Guardianship<span class="logo-ai">.AI</span></div>
+      <div class="logo-sub">Wellness Hub</div>
+    </div>
+  </div>
+
+  <!-- Gmail account chip — populated after OAuth -->
+  <div class="gmail-chip" id="gmail-chip">
+    <div class="gmail-avatar" id="sidebar-avatar">?</div>
+    <div class="gmail-info">
+      <div class="gmail-name" id="sidebar-name">User</div>
+      <div class="gmail-email" id="sidebar-email">—</div>
+      <div class="gmail-badge" id="gmail-badge-text">Gmail linked ✓</div>
+    </div>
+  </div>
+
+  <nav>
+    <div class="nav-section-label">Overview</div>
+    <button class="nav-item active" onclick="showPage('home',this)"><span class="icon">🏠</span><span>Dashboard</span></button>
+
+    <div class="nav-section-label" style="margin-top:10px">Gmail & Meet</div>
+    <button class="nav-item" onclick="showPage('gmail',this)"><span class="icon">📧</span><span>Gmail Inbox</span><span class="nav-badge" id="gmail-unread-badge">0</span></button>
+    <button class="nav-item" onclick="showPage('meet',this)"><span class="icon">📹</span><span>Google Meet</span></button>
+    <button class="nav-item" onclick="showPage('screentime',this)"><span class="icon">⏱️</span><span>Screen Time</span></button>
+
+    <div class="nav-section-label" style="margin-top:10px">Filters</div>
+    <button class="nav-item" onclick="showPage('filters',this)"><span class="icon">🚫</span><span>Email Filters</span><span class="nav-badge" id="filter-badge">0</span></button>
+    <button class="nav-item" onclick="showPage('snooze',this)"><span class="icon">🔔</span><span>Snooze Accounts</span></button>
+    <button class="nav-item" onclick="showPage('meetings',this)"><span class="icon">📅</span><span>Meeting Rules</span></button>
+
+    <div class="nav-section-label" style="margin-top:10px">Focus & Wellness</div>
+    <button class="nav-item" onclick="showPage('focus',this)"><span class="icon">🧘</span><span>Focus Mode</span></button>
+    <button class="nav-item" onclick="showPage('schedule',this)"><span class="icon">🌙</span><span>Quiet Hours</span></button>
+
+    <div class="nav-section-label" style="margin-top:10px">AI Health Guardian</div>
+    <button class="nav-item" onclick="showPage('mood',this)"><span class="icon">🧠</span><span>Mood Analysis</span><span class="nav-badge" id="risk-badge" style="background:var(--safe)">OK</span></button>
+    <button class="nav-item" onclick="showPage('burnout',this)"><span class="icon">🩺</span><span>Burnout Predictor</span></button>
+    <button class="nav-item" onclick="showPage('calming',this)"><span class="icon">🌊</span><span>Calming Mode</span></button>
+
+    <div class="nav-section-label" style="margin-top:10px">Account</div>
+    <button class="nav-item" onclick="doSignOut()"><span class="icon">🚪</span><span>Sign out</span></button>
+  </nav>
+  <div class="sidebar-footer">Guardianship.AI · v2.0<br>Your wellness, protected.</div>
+</aside>
+
+<main class="main">
+  <div class="location-bar">
+    <span id="loc-icon">📍</span>
+    <span id="loc-text" style="flex:1">Detecting location…</span>
+    <span class="loc-time" id="loc-time">--:--</span>
+    <span style="font-size:10px;color:var(--muted);margin-left:6px" id="loc-tz"></span>
+  </div>
+
+  <!-- ═══ HOME DASHBOARD ═══ -->
+  <div class="page active" id="page-home">
+    <div class="page-header">
+      <h1 id="greeting-heading">Good morning 🌿</h1>
+      <p id="greeting-sub">Your Guardianship.AI wellness shield is active.</p>
+    </div>
+
+    <div class="grid-4">
+      <div class="stat"><div class="stat-value" id="stat-emails">0</div><div class="stat-label">Emails Filtered</div></div>
+      <div class="stat"><div class="stat-value" id="stat-snoozed">0</div><div class="stat-label">Accounts Snoozed</div></div>
+      <div class="stat"><div class="stat-value" id="stat-meetings">0</div><div class="stat-label">Meetings Muted</div></div>
+      <div class="stat"><div class="stat-value" id="stat-focus">0h</div><div class="stat-label">Focus Time Today</div></div>
+    </div>
+
+    <!-- Gmail connection status -->
+    <div class="card" id="gmail-status-card" style="border-color:var(--teal)">
+      <div class="card-header">
+        <div class="card-title">📧 Gmail Account Linked</div>
+        <span id="gmail-connection-status" style="font-size:11px;color:var(--teal);font-weight:600">● Connected</span>
+      </div>
+      <div id="gmail-account-details" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+        <div class="g-avatar" style="width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,var(--teal-dim),var(--teal));display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;color:#0D1117;overflow:hidden;flex-shrink:0" id="home-avatar">G</div>
+        <div>
+          <div style="font-size:14px;font-weight:600" id="home-gmail-name">Loading…</div>
+          <div style="font-size:12px;color:var(--muted)" id="home-gmail-email">—</div>
+          <div style="font-size:11px;color:var(--teal);margin-top:3px">Gmail · Google Meet · Calendar — all linked via this account</div>
+        </div>
+        <div style="margin-left:auto;text-align:right">
+          <div style="font-size:11px;color:var(--muted)">Unread emails</div>
+          <div style="font-size:20px;font-weight:700;color:var(--teal)" id="home-unread">—</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-header"><div class="card-title">🛡️ Protection toggles</div></div>
+        <div class="toggle-row"><div class="toggle-info"><h4>Email filtering</h4><p>Block listed senders and keywords</p></div><label class="toggle"><input type="checkbox" checked id="tog-email"><span class="toggle-slider"></span></label></div>
+        <div class="toggle-row"><div class="toggle-info"><h4>Meeting suppression</h4><p>Mute meeting alerts outside work hours</p></div><label class="toggle"><input type="checkbox" checked id="tog-meet"><span class="toggle-slider"></span></label></div>
+        <div class="toggle-row"><div class="toggle-info"><h4>After-hours hold</h4><p>Queue emails after 7 PM</p></div><label class="toggle"><input type="checkbox" checked id="tog-ah"><span class="toggle-slider"></span></label></div>
+        <div class="toggle-row"><div class="toggle-info"><h4>Weekend silence</h4><p>Pause all work emails Sat–Sun</p></div><label class="toggle"><input type="checkbox" id="tog-weekend"><span class="toggle-slider"></span></label></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-title">🧠 AI Mood (today)</div></div>
+        <div style="text-align:center;padding:12px 0">
+          <div id="home-mood-emoji" style="font-size:42px;margin-bottom:8px">😊</div>
+          <div id="home-mood-label" style="font-size:14px;font-weight:600;color:var(--teal)">Feeling good</div>
+          <div id="home-mood-tip" style="font-size:11px;color:var(--muted);margin-top:6px;line-height:1.5">Log your mood in the Mood Analysis tab for deeper insights.</div>
+        </div>
+        <div style="margin-top:8px">
+          <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-bottom:5px">
+            <span>Burnout risk</span>
+            <span id="home-burnout-pct">22%</span>
+          </div>
+          <div class="burnout-bar-wrap"><div class="burnout-bar" id="home-burnout-bar" style="width:22%;background:var(--safe)"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><div class="card-title">📋 Recent activity</div></div>
+      <div id="activity-log"><div class="empty"><div class="empty-icon">✅</div><p>All clear — nothing blocked yet today.</p></div></div>
+    </div>
+  </div>
+
+  <!-- ═══ GMAIL INBOX ═══ -->
+  <div class="page" id="page-gmail">
+    <div class="page-header">
+      <h1>📧 Gmail Inbox</h1>
+      <p>Real-time view of your linked Gmail account — with filter and snooze controls.</p>
+    </div>
+
+    <div class="gmail-inbox-header" id="gmail-inbox-header">
+      <div class="g-avatar" style="width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,var(--teal-dim),var(--teal));display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;color:#0D1117;overflow:hidden;flex-shrink:0" id="inbox-avatar">G</div>
+      <div class="g-meta">
+        <div class="g-name" id="inbox-name">Loading…</div>
+        <div class="g-email" id="inbox-email">—</div>
+      </div>
+      <div class="g-status" id="inbox-status">⟳ Syncing…</div>
+      <button class="btn btn-ghost btn-sm" onclick="simulateFetchEmails()">↻ Refresh</button>
+    </div>
+
+    <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap">
+      <button class="btn btn-ghost btn-sm" onclick="filterInbox('all')" id="fi-all" style="border-color:var(--teal);color:var(--teal)">All</button>
+      <button class="btn btn-ghost btn-sm" onclick="filterInbox('unread')" id="fi-unread">Unread</button>
+      <button class="btn btn-ghost btn-sm" onclick="filterInbox('work')" id="fi-work">Work</button>
+      <button class="btn btn-ghost btn-sm" onclick="filterInbox('personal')" id="fi-personal">Personal</button>
+      <button class="btn btn-ghost btn-sm" onclick="filterInbox('snoozed')" id="fi-snoozed">Snoozed 🔔</button>
+      <button class="btn btn-ghost btn-sm" onclick="filterInbox('filtered')" id="fi-filtered">Filtered 🚫</button>
+    </div>
+
+    <div id="inbox-list">
+      <div class="empty"><div class="empty-icon">📭</div><p>Loading your inbox…</p></div>
+    </div>
+  </div>
+
+  <!-- ═══ GOOGLE MEET ═══ -->
+  <div class="page" id="page-meet">
+    <div class="page-header">
+      <h1>📹 Google Meet</h1>
+      <p>Meetings from your linked Google Calendar / Gmail — with snooze and block controls.</p>
+    </div>
+
+    <div class="gmail-inbox-header">
+      <div style="font-size:22px">📹</div>
+      <div class="g-meta">
+        <div class="g-name" id="meet-account-name">Loading…</div>
+        <div class="g-email" id="meet-account-email" style="font-size:11px;color:var(--muted)">Google Meet linked via Gmail account</div>
+      </div>
+      <div class="g-status" style="color:var(--info)">● Calendar synced</div>
+    </div>
+
+    <div class="card" style="border-color:var(--danger);margin-bottom:12px" id="live-meet-card">
+      <div class="card-header">
+        <div class="card-title">🔴 Live right now</div>
+        <span class="live-dot" style="display:inline-block"></span>
+      </div>
+      <div id="live-meet-list"><div class="empty" style="padding:16px 0"><p style="font-size:12px">No meetings in progress.</p></div></div>
+    </div>
+
+    <div class="section-label">Today's schedule</div>
+    <div id="meet-list"></div>
+
+    <div class="card" style="margin-top:16px">
+      <div class="card-header"><div class="card-title">⚙️ Meeting rules</div></div>
+      <div class="toggle-row"><div class="toggle-info"><h4>No meetings before 9 AM</h4><p>Block notifications before start time</p></div><label class="toggle"><input type="checkbox" checked><span class="toggle-slider"></span></label></div>
+      <div class="toggle-row"><div class="toggle-info"><h4>No back-to-back meetings</h4><p>Flag invites with zero buffer</p></div><label class="toggle"><input type="checkbox" checked><span class="toggle-slider"></span></label></div>
+      <div class="toggle-row"><div class="toggle-info"><h4>Lunch hour protection 12–1 PM</h4><p>Block meeting notifications during lunch</p></div><label class="toggle"><input type="checkbox"><span class="toggle-slider"></span></label></div>
+      <div class="toggle-row"><div class="toggle-info"><h4>Friday afternoon free</h4><p>Decline invites after 3 PM Fridays</p></div><label class="toggle"><input type="checkbox"><span class="toggle-slider"></span></label></div>
+    </div>
+  </div>
+
+  <!-- ═══ SCREEN TIME ═══ -->
+  <div class="page" id="page-screentime">
+    <div class="page-header">
+      <h1>⏱️ Screen Time</h1>
+      <p>Daily device usage breakdown — tracked via activity signals and manual log.</p>
+    </div>
+
+    <div class="grid-3">
+      <div class="stat"><div class="stat-value" id="st-total">6h 42m</div><div class="stat-label">Total today</div></div>
+      <div class="stat"><div class="stat-value" id="st-work">4h 18m</div><div class="stat-label">Work apps</div></div>
+      <div class="stat"><div class="stat-value" id="st-social">1h 12m</div><div class="stat-label">Social / news</div></div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><div class="card-title">📊 App breakdown (today)</div></div>
+      <div id="screen-bars"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><div class="card-title">📅 This week</div></div>
+      <div style="display:flex;gap:6px;align-items:flex-end;height:80px;margin-bottom:10px" id="screen-week-chart"></div>
+      <div style="display:flex;gap:6px;font-size:10px;color:var(--muted)" id="screen-week-labels"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><div class="card-title">⚙️ Screen time limits</div></div>
+      <div class="toggle-row"><div class="toggle-info"><h4>Daily limit alert</h4><p>Notify when total exceeds 8 hours</p></div><label class="toggle"><input type="checkbox" checked><span class="toggle-slider"></span></label></div>
+      <div class="toggle-row"><div class="toggle-info"><h4>Social media cap</h4><p>Alert after 2 hours on social apps</p></div><label class="toggle"><input type="checkbox" checked><span class="toggle-slider"></span></label></div>
+      <div class="toggle-row"><div class="toggle-info"><h4>Break reminder every 90 min</h4><p>Prompt you to step away from screen</p></div><label class="toggle"><input type="checkbox" checked><span class="toggle-slider"></span></label></div>
+      <div class="input-row" style="margin-top:10px"><input type="number" placeholder="Daily limit (hours)" style="width:160px"><button class="btn btn-primary">Set</button></div>
+    </div>
+  </div>
+
+  <!-- ═══ EMAIL FILTERS ═══ -->
+  <div class="page" id="page-filters">
+    <div class="page-header"><h1>🚫 Email Filters</h1><p>Block senders, domains, or keywords from your linked Gmail.</p></div>
+
+    <div class="info-box">Filters apply to your linked Gmail account: <strong id="filter-gmail-email">—</strong></div>
+
+    <div class="card">
+      <div class="card-header"><div class="card-title">🚫 Blocked senders</div></div>
+      <div class="input-row"><input type="text" id="email-input" placeholder="boss@company.com or @domain.com" onkeydown="if(event.key==='Enter')addEmailFilter()"><button class="btn btn-primary" onclick="addEmailFilter()">Block</button></div>
+      <div class="tags-container" id="email-tags"></div>
+    </div>
+    <div class="card">
+      <div class="card-header"><div class="card-title">🔑 Keyword filters</div></div>
+      <p style="font-size:12px;color:var(--muted);margin-bottom:12px">Emails containing these words go to a quiet folder.</p>
+      <div class="input-row"><input type="text" id="keyword-input" placeholder="urgent, ASAP, deadline..." onkeydown="if(event.key==='Enter')addKeyword()"><button class="btn btn-primary" onclick="addKeyword()">Add</button></div>
+      <div class="tags-container" id="keyword-tags"></div>
+    </div>
+  </div>
+
+  <!-- ═══ SNOOZE ACCOUNTS ═══ -->
+  <div class="page" id="page-snooze">
+    <div class="page-header"><h1>🔔 Snooze Accounts</h1><p>Temporarily mute specific email accounts or senders for a set period.</p></div>
+
+    <div class="card">
+      <div class="card-header"><div class="card-title">➕ Snooze an account or sender</div></div>
+      <div class="input-row">
+        <input type="email" id="snooze-email-input" placeholder="account@example.com or @domain.com" style="flex:1">
+        <select id="snooze-duration" style="width:140px">
+          <option value="30">30 minutes</option>
+          <option value="60" selected>1 hour</option>
+          <option value="180">3 hours</option>
+          <option value="480">8 hours</option>
+          <option value="1440">1 day</option>
+          <option value="4320">3 days</option>
+          <option value="10080">1 week</option>
+        </select>
+        <button class="btn btn-warning" onclick="addSnooze()">Snooze</button>
+      </div>
+      <p style="font-size:11px;color:var(--muted);margin-top:4px">💡 Snoozed senders are held in a quiet folder and delivered when the snooze ends.</p>
+    </div>
+
+    <div class="section-label">Active snoozes</div>
+    <div id="snooze-list"><div class="empty"><div class="empty-icon">🔕</div><p>No accounts currently snoozed.</p></div></div>
+
+    <div class="card" style="margin-top:16px">
+      <div class="card-header"><div class="card-title">⚡ Quick-snooze from inbox</div></div>
+      <p style="font-size:12px;color:var(--muted);margin-bottom:10px">You can also snooze individual emails directly from the Gmail Inbox tab — tap ⏰ on any email.</p>
+      <button class="btn btn-ghost" onclick="showPage('gmail',document.querySelector('.nav-item:nth-child(3)'))">Go to inbox →</button>
+    </div>
+  </div>
+
+  <!-- ═══ MEETING RULES ═══ -->
+  <div class="page" id="page-meetings">
+    <div class="page-header"><h1>📅 Meeting Rules</h1><p>Control when and how Google Meet notifications reach you.</p></div>
+    <div class="card">
+      <div class="card-header"><div class="card-title">🔇 Blocked meeting sources</div></div>
+      <div class="input-row"><input type="text" id="meeting-input" placeholder="calendar@company.com, zoom.us..." onkeydown="if(event.key==='Enter')addMeeting()"><button class="btn btn-primary" onclick="addMeeting()">Block</button></div>
+      <div class="tags-container" id="meeting-tags"></div>
+    </div>
+    <div class="card">
+      <div class="card-header"><div class="card-title">⚙️ Auto rules</div></div>
+      <div class="toggle-row"><div class="toggle-info"><h4>No meetings before 9 AM</h4></div><label class="toggle"><input type="checkbox" checked><span class="toggle-slider"></span></label></div>
+      <div class="toggle-row"><div class="toggle-info"><h4>No back-to-back meetings</h4></div><label class="toggle"><input type="checkbox" checked><span class="toggle-slider"></span></label></div>
+      <div class="toggle-row"><div class="toggle-info"><h4>Lunch hour protection 12–1 PM</h4></div><label class="toggle"><input type="checkbox"><span class="toggle-slider"></span></label></div>
+      <div class="toggle-row"><div class="toggle-info"><h4>Friday afternoon free after 3 PM</h4></div><label class="toggle"><input type="checkbox"><span class="toggle-slider"></span></label></div>
+      <div class="toggle-row"><div class="toggle-info"><h4>Max 4 meetings per day</h4><p>Reject invites beyond this limit</p></div><label class="toggle"><input type="checkbox"><span class="toggle-slider"></span></label></div>
+    </div>
+  </div>
+
+  <!-- ═══ FOCUS MODE ═══ -->
+  <div class="page" id="page-focus">
+    <div class="page-header"><h1>🧘 Focus Mode</h1><p>Deep work sessions with all distractions blocked.</p></div>
+    <div class="focus-banner" id="focus-banner">
+      <div><h3 id="focus-status-text">Focus mode is off</h3><p id="focus-sub-text">Start a session to shield yourself</p></div>
+      <div id="focus-timer-display" style="display:none" class="focus-timer">25:00</div>
+      <button class="btn" id="focus-btn" style="background:#0D1117;color:var(--teal);font-weight:700" onclick="toggleFocus()">Start session</button>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-header"><div class="card-title">⏱ Duration</div></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-ghost btn-sm" onclick="setDuration(25,this)">25 min</button>
+          <button class="btn btn-ghost btn-sm" onclick="setDuration(45,this)">45 min</button>
+          <button class="btn btn-ghost btn-sm" onclick="setDuration(60,this)">60 min</button>
+          <button class="btn btn-ghost btn-sm" onclick="setDuration(90,this)">90 min</button>
+        </div>
+        <input type="number" id="custom-duration" placeholder="Custom (minutes)" style="margin-top:10px;width:100%">
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-title">🔕 Block during focus</div></div>
+        <div class="toggle-row" style="padding:6px 0"><div class="toggle-info"><h4>All calls</h4></div><label class="toggle"><input type="checkbox" checked><span class="toggle-slider"></span></label></div>
+        <div class="toggle-row" style="padding:6px 0"><div class="toggle-info"><h4>Gmail notifications</h4></div><label class="toggle"><input type="checkbox" checked><span class="toggle-slider"></span></label></div>
+        <div class="toggle-row" style="padding:6px 0"><div class="toggle-info"><h4>Meet alerts</h4></div><label class="toggle"><input type="checkbox" checked><span class="toggle-slider"></span></label></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ QUIET HOURS ═══ -->
+  <div class="page" id="page-schedule">
+    <div class="page-header"><h1>🌙 Quiet Hours</h1><p>Schedule times when all protection rules activate automatically.</p></div>
+    <div class="card" style="border-color:var(--teal)">
+      <div class="card-header"><div class="card-title">🕐 Add quiet window</div></div>
+      <div class="input-row" style="flex-wrap:wrap">
+        <input type="text" id="sched-label" placeholder="Label (e.g. Sleep time)" style="flex:1;min-width:140px">
+        <input type="text" id="sched-start" placeholder="Start (10:00 PM)" style="width:130px">
+        <input type="text" id="sched-end" placeholder="End (7:00 AM)" style="width:130px">
+        <button class="btn btn-primary" onclick="addSchedule()">Add</button>
+      </div>
+    </div>
+    <div class="section-label">Active windows</div>
+    <div id="schedule-list"><div class="empty"><div class="empty-icon">🌙</div><p>No quiet windows set.</p></div></div>
+  </div>
+
+  <!-- ═══ MOOD ANALYSIS ═══ -->
+  <div class="page" id="page-mood">
+    <div class="page-header">
+      <h1>🧠 AI Mood Analysis</h1>
+      <p>Track your emotional state and let AI identify patterns linked to your digital activity.</p>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><div class="card-title">😊 How are you feeling right now?</div></div>
+      <div class="mood-meter">
+        <div class="mood-btn" onclick="selectMood('😄','Excellent',5,this)"><span class="mood-emoji">😄</span>Excellent</div>
+        <div class="mood-btn" onclick="selectMood('😊','Good',4,this)"><span class="mood-emoji">😊</span>Good</div>
+        <div class="mood-btn" onclick="selectMood('😐','Neutral',3,this)"><span class="mood-emoji">😐</span>Neutral</div>
+        <div class="mood-btn" onclick="selectMood('😔','Low',2,this)"><span class="mood-emoji">😔</span>Low</div>
+        <div class="mood-btn" onclick="selectMood('😩','Exhausted',1,this)"><span class="mood-emoji">😩</span>Exhausted</div>
+      </div>
+      <textarea id="mood-notes" placeholder="Optional: what's on your mind? (private)" style="width:100%;height:80px;resize:vertical;font-family:inherit"></textarea>
+      <button class="btn btn-primary" style="margin-top:10px;width:100%" onclick="logMood()">Log mood entry</button>
+    </div>
+
+    <div id="ai-mood-insight" class="ai-insight-card" style="display:none">
+      <div class="ai-label">🤖 AI mood insight</div>
+      <p id="ai-mood-text">Analyzing your patterns…</p>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><div class="card-title">📊 Mood history (7 days)</div></div>
+      <div style="display:flex;gap:8px;align-items:flex-end;height:80px;margin-bottom:8px" id="mood-chart"></div>
+      <div style="display:flex;gap:8px;font-size:10px;color:var(--muted)" id="mood-chart-labels"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><div class="card-title">📋 Mood log</div></div>
+      <div id="mood-log"><div class="empty"><div class="empty-icon">📝</div><p>No mood entries yet today.</p></div></div>
+    </div>
+  </div>
+
+  <!-- ═══ BURNOUT PREDICTOR ═══ -->
+  <div class="page" id="page-burnout">
+    <div class="page-header">
+      <h1>🩺 Burnout Predictor</h1>
+      <p>AI Health Guardian analyzes digital patterns to predict and prevent early burnout.</p>
+    </div>
+
+    <div class="card" id="risk-overview-card" style="border-color:var(--safe)">
+      <div class="card-header">
+        <div class="card-title">📊 Current wellbeing status</div>
+        <span id="risk-level-pill" style="font-size:11px;font-weight:700;padding:4px 12px;border-radius:20px;background:rgba(63,185,80,.15);color:var(--safe)">LOW RISK</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:24px;flex-wrap:wrap">
+        <div style="position:relative;width:110px;height:110px;flex-shrink:0">
+          <svg viewBox="0 0 120 120" width="110" height="110" style="transform:rotate(-90deg)">
+            <circle cx="60" cy="60" r="52" fill="none" stroke="var(--surface2)" stroke-width="10"/>
+            <circle id="risk-ring" cx="60" cy="60" r="52" fill="none" stroke="var(--safe)" stroke-width="10" stroke-linecap="round" stroke-dasharray="327" stroke-dashoffset="261"/>
+          </svg>
+          <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center">
+            <div id="risk-score" style="font-size:26px;font-weight:800;color:var(--safe)">20</div>
+            <div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px">Stress Index</div>
+          </div>
+        </div>
+        <div style="flex:1;min-width:200px">
+          <p id="risk-summary" style="font-size:13px;line-height:1.6">Your digital patterns look healthy. No early warning signs detected.</p>
+          <p style="font-size:11px;color:var(--muted);margin-top:8px">Last analyzed: <span id="risk-last-check">just now</span></p>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><div class="card-title">🔍 Signals being monitored</div></div>
+      <div class="list-item">
+        <div class="list-item-icon icon-teal">📱</div>
+        <div class="list-item-text"><strong>Screen time</strong><span id="signal-screen">Normal — within typical range</span></div>
+        <div style="width:7px;height:7px;border-radius:50%;background:var(--safe)"></div>
+      </div>
+      <div class="list-item">
+        <div class="list-item-icon icon-teal">📧</div>
+        <div class="list-item-text"><strong>Inbox pressure</strong><span id="signal-email">Normal — manageable volume</span></div>
+        <div style="width:7px;height:7px;border-radius:50%;background:var(--safe)"></div>
+      </div>
+      <div class="list-item">
+        <div class="list-item-icon icon-teal">📅</div>
+        <div class="list-item-text"><strong>Meeting load</strong><span id="signal-meetings">Normal — healthy balance</span></div>
+        <div style="width:7px;height:7px;border-radius:50%;background:var(--safe)"></div>
+      </div>
+      <div class="list-item">
+        <div class="list-item-icon icon-teal">🌙</div>
+        <div class="list-item-text"><strong>Sleep window</strong><span id="signal-sleep">Normal — quiet hours respected</span></div>
+        <div style="width:7px;height:7px;border-radius:50%;background:var(--safe)"></div>
+      </div>
+      <div class="list-item">
+        <div class="list-item-icon icon-teal">😊</div>
+        <div class="list-item-text"><strong>Mood trend</strong><span id="signal-mood">Stable — consistent positive entries</span></div>
+        <div style="width:7px;height:7px;border-radius:50%;background:var(--safe)"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><div class="card-title">🚨 Manual check-in</div></div>
+      <p style="font-size:12px;color:var(--muted);margin-bottom:14px">Flag symptoms you're currently experiencing:</p>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px">
+        <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer"><input type="checkbox" id="chk-overwhelmed"> Feeling overwhelmed</label>
+        <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer"><input type="checkbox" id="chk-sleep"> Poor sleep quality</label>
+        <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer"><input type="checkbox" id="chk-meals"> Skipping meals</label>
+        <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer"><input type="checkbox" id="chk-anxiety"> Increased anxiety</label>
+        <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer"><input type="checkbox" id="chk-focus"> Trouble focusing</label>
+        <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer"><input type="checkbox" id="chk-irritable"> Irritability</label>
+      </div>
+      <button class="btn btn-primary" onclick="runBurnoutDiagnosis()">🤖 Run AI analysis</button>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><div class="card-title">📋 Analysis history</div></div>
+      <div id="diagnosis-log"><div class="empty"><div class="empty-icon">🩺</div><p>No analyses run yet.</p></div></div>
+    </div>
+  </div>
+
+  <!-- ═══ CALMING MODE ═══ -->
+  <div class="page" id="page-calming">
+    <div class="page-header"><h1>🌊 Calming Mode</h1><p>Autonomous stress relief — activates when AI detects high risk.</p></div>
+
+    <div class="focus-banner" id="calming-banner" style="background:linear-gradient(135deg,var(--teal-dim),var(--teal))">
+      <div>
+        <h3 id="calming-status-text" style="color:#0D1117">Autonomous calming is on standby</h3>
+        <p id="calming-sub-text" style="color:rgba(13,17,23,.7)">Will activate if stress signals are detected</p>
+      </div>
+      <button class="btn" id="calming-btn" style="background:#0D1117;color:var(--teal);font-weight:700" onclick="triggerCalmingNow()">Trigger now</button>
+    </div>
+
+    <div class="card" id="breathing-card" style="display:none;text-align:center;border-color:var(--teal)">
+      <div class="card-header"><div class="card-title">🌬️ Guided breathing</div></div>
+      <div style="display:flex;flex-direction:column;align-items:center;padding:20px 0">
+        <div id="breathing-circle" style="width:120px;height:120px;border-radius:50%;background:var(--teal-glow);border:2px solid var(--teal);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;color:var(--teal);transition:transform 4s ease-in-out">Breathe in</div>
+        <p style="font-size:12px;color:var(--muted);margin-top:16px">Follow the circle — inhale as it grows, exhale as it shrinks</p>
+        <button class="btn btn-ghost btn-sm" style="margin-top:12px" onclick="stopBreathing()">Stop</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><div class="card-title">🌬️ Calming protocol</div></div>
+      <div class="toggle-row"><div class="toggle-info"><h4>1. Enable focus mode</h4><p>Silences Gmail, Meet, and meeting alerts</p></div><label class="toggle"><input type="checkbox" id="step-focus" checked><span class="toggle-slider"></span></label></div>
+      <div class="toggle-row"><div class="toggle-info"><h4>2. Guided breathing prompt</h4><p>60-second breathing exercise on screen</p></div><label class="toggle"><input type="checkbox" id="step-breathing" checked><span class="toggle-slider"></span></label></div>
+      <div class="toggle-row"><div class="toggle-info"><h4>3. Gentle reminder message</h4><p>Supportive notification with a wellbeing tip</p></div><label class="toggle"><input type="checkbox" id="step-message" checked><span class="toggle-slider"></span></label></div>
+      <div class="toggle-row"><div class="toggle-info"><h4>4. Auto-queue non-urgent emails</h4><p>Holds Gmail messages until calming ends</p></div><label class="toggle"><input type="checkbox" id="step-queue" checked><span class="toggle-slider"></span></label></div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><div class="card-title">📋 Calming log</div></div>
+      <div id="calming-log"><div class="empty"><div class="empty-icon">🌊</div><p>No calming sessions triggered yet.</p></div></div>
+    </div>
+  </div>
+
+</main>
+</div>
+</div>
+
+<!-- Snooze Modal -->
+<div class="modal-overlay" id="snooze-modal" style="display:none">
+  <div class="modal">
+    <h2>⏰ Snooze this sender</h2>
+    <p>How long should emails from <strong id="snooze-modal-sender">—</strong> be held?</p>
+    <div class="snooze-options">
+      <div class="snooze-opt" onclick="selectSnoozeTime(30,this)">30 minutes</div>
+      <div class="snooze-opt" onclick="selectSnoozeTime(60,this)">1 hour</div>
+      <div class="snooze-opt" onclick="selectSnoozeTime(180,this)">3 hours</div>
+      <div class="snooze-opt" onclick="selectSnoozeTime(480,this)">8 hours</div>
+      <div class="snooze-opt" onclick="selectSnoozeTime(1440,this)">1 day</div>
+      <div class="snooze-opt" onclick="selectSnoozeTime(10080,this)">1 week</div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="document.getElementById('snooze-modal').style.display='none'">Cancel</button>
+      <button class="btn btn-warning" onclick="confirmSnooze()">Snooze sender</button>
+    </div>
+  </div>
+</div>
+
+<!-- Rate-Limit Delivery Preference Modal -->
+<div class="modal-overlay" id="delivery-modal" style="display:none">
+  <div class="modal" style="max-width:480px">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">
+      <span style="font-size:22px">⚡</span>
+      <h2 style="font-size:16px">High-frequency alert detected</h2>
+    </div>
+    <p style="margin-bottom:6px"><strong id="delivery-modal-sender">—</strong> has sent <strong id="delivery-modal-count">—</strong> <span id="delivery-modal-type">messages</span> in the last 2 minutes.</p>
+    <p style="font-size:12px;color:var(--muted);margin-bottom:18px;line-height:1.6">Choose how future messages from this sender should be delivered to keep your inbox calm.</p>
+
+    <div class="section-label" style="margin-bottom:10px">📬 Where should they be delivered?</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px" id="delivery-options">
+
+      <div class="delivery-opt" onclick="selectDelivery('inbox',this)" style="padding:14px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--surface2);cursor:pointer;transition:all .15s">
+        <div style="font-size:20px;margin-bottom:6px">📥</div>
+        <div style="font-size:12px;font-weight:700;color:var(--text)">Deliver normally</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:3px;line-height:1.4">Keep all messages in inbox as usual</div>
+      </div>
+
+      <div class="delivery-opt" onclick="selectDelivery('digest',this)" style="padding:14px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--surface2);cursor:pointer;transition:all .15s">
+        <div style="font-size:20px;margin-bottom:6px">📋</div>
+        <div style="font-size:12px;font-weight:700;color:var(--text)">Batch as digest</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:3px;line-height:1.4">Group into one summary, delivered once an hour</div>
+      </div>
+
+      <div class="delivery-opt" onclick="selectDelivery('hold',this)" style="padding:14px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--surface2);cursor:pointer;transition:all .15s">
+        <div style="font-size:20px;margin-bottom:6px">🗄️</div>
+        <div style="font-size:12px;font-weight:700;color:var(--text)">Hold & release later</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:3px;line-height:1.4">Queue silently — you choose when to view them</div>
+      </div>
+
+      <div class="delivery-opt" onclick="selectDelivery('notify',this)" style="padding:14px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--surface2);cursor:pointer;transition:all .15s">
+        <div style="font-size:20px;margin-bottom:6px">🔕</div>
+        <div style="font-size:12px;font-weight:700;color:var(--text)">Silent notify only</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:3px;line-height:1.4">Badge count only — no popups or banners</div>
+      </div>
+
+    </div>
+
+    <div id="delivery-remember-row" style="display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--surface2);border-radius:var(--radius-sm);margin-bottom:16px;border:1px solid var(--border)">
+      <label class="toggle" style="flex-shrink:0"><input type="checkbox" id="delivery-remember-chk"><span class="toggle-slider"></span></label>
+      <div>
+        <div style="font-size:12px;font-weight:600">Remember this preference for this sender</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:2px">Applied automatically next time they flood your inbox</div>
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="dismissDeliveryModal()">Dismiss</button>
+      <button class="btn btn-primary" id="delivery-confirm-btn" onclick="confirmDelivery()" disabled>Apply preference</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast"><span id="toast-icon">✅</span> <span id="toast-msg"></span></div>
+
+<script type="module">
+// ── Firebase modular SDK imports ──
+import { initializeApp }                             from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup,
+         signInWithEmailAndPassword, createUserWithEmailAndPassword,
+         updateProfile, signOut, onAuthStateChanged,
+         browserLocalPersistence, browserSessionPersistence,
+         inMemoryPersistence, setPersistence }       from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getFirestore, doc, setDoc, getDoc,
+         serverTimestamp }                           from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+/* ──────────────────────────────────────────
+   FIREBASE CONFIG
+────────────────────────────────────────── */
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyCOA054Ai9yiFTEsmVSWU0D5lblJr4gucg",
+  authDomain: "gaurdianshipai.firebaseapp.com",
+  projectId: "gaurdianshipai",
+  storageBucket: "gaurdianshipai.firebasestorage.app",
+  messagingSenderId: "712286345194",
+  appId: "1:712286345194:web:3f0d343d162d33ae588493"
+};
+
+let db = null, auth = null, currentUser = null, gmailAccessToken = null;
+
+/* ──────────────────────────────────────────
+   INIT FIREBASE
+────────────────────────────────────────── */
+function initFirebase() {
+  try {
+    const app = initializeApp(FIREBASE_CONFIG);
+    auth = getAuth(app);
+    db   = getFirestore(app);
+
+    if (location.protocol === 'file:') {
+      setPersistence(auth, inMemoryPersistence).catch(()=>{});
+    }
+
+    onAuthStateChanged(auth, user => {
+      if (user) { currentUser = user; onUserLoggedIn(user); }
+      else showAuthScreen();
+    });
+  } catch(err) {
+    console.warn('Firebase init failed — running in demo mode:', err.message);
+    enterDemoMode();
+  }
+}
+
+/* ──────────────────────────────────────────
+   DEMO MODE (for local file:// preview)
+────────────────────────────────────────── */
+function enterDemoMode() {
+  currentUser = {
+    displayName: 'Demo User', email: 'demo@gmail.com',
+    photoURL: null, uid: 'demo-uid'
+  };
+  gmailAccessToken = 'demo-token';
+  onUserLoggedIn(currentUser);
+}
+
+/* ──────────────────────────────────────────
+   AUTH
+────────────────────────────────────────── */
+function showAuthScreen() {
+  document.getElementById('auth-screen').style.display = 'flex';
+  document.getElementById('app-screen').style.display  = 'none';
+}
+
+function switchTab(t) {
+  document.getElementById('form-signin').style.display = t==='signin'?'block':'none';
+  document.getElementById('form-signup').style.display = t==='signup'?'block':'none';
+  document.getElementById('tab-signin').classList.toggle('active', t==='signin');
+  document.getElementById('tab-signup').classList.toggle('active', t==='signup');
+}
+
+function showAuthError(msg) {
+  const el = document.getElementById('auth-error');
+  el.textContent = msg; el.style.display = 'block';
+  setTimeout(()=>{ el.style.display='none'; }, 5000);
+}
+
+/* Google OAuth — requests Gmail readonly scope */
+function doGoogleSignIn() {
+  if (!auth) { enterDemoMode(); return; }
+  const provider = new GoogleAuthProvider();
+  // Request Gmail and Calendar read access
+  provider.addScope('https://www.googleapis.com/auth/gmail.readonly');
+  provider.addScope('https://www.googleapis.com/auth/calendar.readonly');
+  provider.setCustomParameters({ prompt: 'select_account' });
+
+  signInWithPopup(auth, provider)
+    .then(result => {
+      currentUser = result.user;
+      // Capture the OAuth2 access token for Gmail API calls
+      const credential = GoogleAuthProvider.credentialFromResult(result);
+      gmailAccessToken = credential ? credential.accessToken : null;
+      if (gmailAccessToken) localStorage.setItem('gai_gmail_token', gmailAccessToken);
+      onUserLoggedIn(currentUser);
+    })
+    .catch(err => {
+      console.error(err);
+      showAuthError(err.message || 'Sign-in failed. Try again.');
+    });
+}
+
+function doEmailSignIn() {
+  if (!auth) { enterDemoMode(); return; }
+  const e = document.getElementById('si-email').value.trim();
+  const p = document.getElementById('si-pass').value;
+  if (!e || !p) { showAuthError('Enter email and password.'); return; }
+  signInWithEmailAndPassword(auth, e, p)
+    .then(r => { currentUser = r.user; onUserLoggedIn(currentUser); })
+    .catch(err => showAuthError(err.message));
+}
+
+function doEmailSignUp() {
+  if (!auth) { enterDemoMode(); return; }
+  const n = document.getElementById('su-name').value.trim();
+  const e = document.getElementById('su-email').value.trim();
+  const p = document.getElementById('su-pass').value;
+  if (!n||!e||!p) { showAuthError('Fill in all fields.'); return; }
+  createUserWithEmailAndPassword(auth, e, p)
+    .then(r => {
+      updateProfile(r.user, { displayName: n });
+      currentUser = r.user;
+      onUserLoggedIn(currentUser);
+    })
+    .catch(err => showAuthError(err.message));
+}
+
+function doSignOut() {
+  if (auth) signOut(auth).then(showAuthScreen).catch(()=>showAuthScreen());
+  else showAuthScreen();
+}
+
+/* ──────────────────────────────────────────
+   ON LOGIN — populate UI with Gmail account
+────────────────────────────────────────── */
+function onUserLoggedIn(user) {
+  document.getElementById('auth-screen').style.display = 'none';
+  document.getElementById('app-screen').style.display  = 'block';
+
+  const name  = user.displayName || user.email.split('@')[0];
+  const email = user.email;
+  const photo = user.photoURL;
+  const initials = name.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
+  const isGoogle  = email.includes('gmail') || (user.providerData && user.providerData[0] && user.providerData[0].providerId === 'google.com');
+
+  // Sidebar chip
+  setAvatar('sidebar-avatar', photo, initials);
+  document.getElementById('sidebar-name').textContent  = name;
+  document.getElementById('sidebar-email').textContent = email;
+  document.getElementById('gmail-badge-text').textContent = isGoogle ? 'Gmail linked ✓' : 'Email account';
+  document.getElementById('gmail-badge-text').style.color = isGoogle ? 'var(--teal)' : 'var(--muted)';
+
+  // Home card
+  setAvatar('home-avatar', photo, initials);
+  document.getElementById('home-gmail-name').textContent  = name;
+  document.getElementById('home-gmail-email').textContent = email;
+
+  // Gmail inbox header
+  setAvatar('inbox-avatar', photo, initials);
+  document.getElementById('inbox-name').textContent  = name;
+  document.getElementById('inbox-email').textContent = email;
+  document.getElementById('inbox-status').textContent = '✓ Synced';
+
+  // Meet panel
+  document.getElementById('meet-account-name').textContent  = name;
+  document.getElementById('meet-account-email').textContent = email;
+
+  // Filter info
+  document.getElementById('filter-gmail-email').textContent = email;
+
+  // Greeting
+  const hour = new Date().getHours();
+  const greet = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+  document.getElementById('greeting-heading').textContent = greet + ' ' + name.split(' ')[0] + ' 🌿';
+  document.getElementById('greeting-sub').textContent = 'Your Gmail and Google Meet are active. Here\'s today\'s summary.';
+
+  startClock();
+  buildScreenTime();
+  buildMoodChart();
+
+  // Restore saved Gmail token if available
+  if (!gmailAccessToken) {
+    const saved = localStorage.getItem('gai_gmail_token');
+    if (saved) gmailAccessToken = saved;
+  }
+
+  // Load persisted user data from Firestore, then init inbox & meet
+  loadUserData(user.uid).then(() => {
+    simulateFetchEmails();
+    buildMeetSchedule();
+    updateUnreadBadge(state.unread);
+  });
+}
+
+/* ──────────────────────────────────────────
+   FIRESTORE — SAVE & LOAD USER DATA
+────────────────────────────────────────── */
+function userDoc(uid) {
+  return db ? doc(db, 'users', uid) : null;
+}
+
+async function saveUserData() {
+  if (!db || !currentUser) return;
+  try {
+    const doc = userDoc(currentUser.uid);
+    await setDoc(doc(db, 'users', currentUser.uid), {
+      emailFilters:       state.emailFilters,
+      keywords:           state.keywords,
+      meetingBlocks:      state.meetingBlocks,
+      schedules:          state.schedules,
+      snoozedAccounts:    state.snoozedAccounts.map(s => ({
+                            ...s, until: s.until ? s.until.toISOString() : null
+                          })),
+      deliveryPrefs:      savedDeliveryPrefs,
+      moodLog:            state.moodLog.slice(0, 50).map(e => ({
+                            ...e, date: e.date ? e.date.toISOString() : null
+                          })),
+      stressIndex:        stressIndex,
+      blocked:            state.blocked,
+      snoozed:            state.snoozed,
+      updatedAt:          serverTimestamp()
+    }, { merge: true });
+  } catch(err) {
+    console.warn('Firestore save failed:', err.message);
+  }
+}
+
+async function loadUserData(uid) {
+  if (!db) return;
+  try {
+    const snap = await getDoc(doc(db, 'users', uid));
+    if (!snap.exists()) return;
+    const d = snap.data();
+
+    if (Array.isArray(d.emailFilters))  state.emailFilters  = d.emailFilters;
+    if (Array.isArray(d.keywords))      state.keywords      = d.keywords;
+    if (Array.isArray(d.meetingBlocks)) state.meetingBlocks = d.meetingBlocks;
+    if (Array.isArray(d.schedules))     state.schedules     = d.schedules;
+
+    if (Array.isArray(d.snoozedAccounts)) {
+      state.snoozedAccounts = d.snoozedAccounts.map(s => ({
+        ...s, until: s.until ? new Date(s.until) : new Date()
+      }));
+      state.snoozed = state.snoozedAccounts.length;
+    }
+
+    if (d.deliveryPrefs && typeof d.deliveryPrefs === 'object') {
+      Object.assign(savedDeliveryPrefs, d.deliveryPrefs);
+    }
+
+    if (Array.isArray(d.moodLog)) {
+      state.moodLog = d.moodLog.map(e => ({ ...e, date: e.date ? new Date(e.date) : new Date() }));
+    }
+
+    if (typeof d.stressIndex === 'number') {
+      updateRiskUI(d.stressIndex);
+    }
+
+    if (d.blocked) state.blocked = { ...state.blocked, ...d.blocked };
+    if (typeof d.snoozed === 'number') state.snoozed = d.snoozed;
+
+    // Re-render persisted data
+    renderTags('email-tags',   state.emailFilters,  'emailFilter');
+    renderTags('keyword-tags', state.keywords,       'keyword');
+    renderTags('meeting-tags', state.meetingBlocks,  'meeting');
+    renderSchedules();
+    renderSnoozeList();
+    renderMoodLog();
+    updateFilterBadge();
+
+    document.getElementById('stat-emails').textContent   = state.blocked.emails;
+    document.getElementById('stat-snoozed').textContent  = state.snoozed;
+    document.getElementById('stat-meetings').textContent = state.blocked.meetings;
+
+  } catch(err) {
+    console.warn('Firestore load failed:', err.message);
+  }
+}
+
+// Auto-save wrapper — call after any mutation
+function saveAfter(fn) {
+  return function(...args) {
+    const result = fn.apply(this, args);
+    saveUserData();
+    return result;
+  };
+}
+
+function setAvatar(id, photoURL, initials) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  if (photoURL) {
+    el.innerHTML = `<img src="${photoURL}" alt="avatar" style="width:100%;height:100%;object-fit:cover;border-radius:50%">`;
+  } else {
+    el.textContent = initials;
+  }
+}
+
+/* ──────────────────────────────────────────
+   APP STATE
+────────────────────────────────────────── */
+const state = {
+  emailFilters: [], keywords: [], snoozedAccounts: [], meetingBlocks: [],
+  schedules: [], moodLog: [], focusActive: false, focusDuration: 25,
+  focusRemaining: 25*60, focusInterval: null,
+  blocked: { emails:0, meetings:0 }, snoozed: 0, focusToday: 0,
+  stressIndex: 20, unread: 7, currentMood: null, burnoutPct: 22
+};
+
+let currentFilter = 'all';
+let snoozeTarget = null, snoozeMinutes = 60;
+let calmingActive = false, breathingInterval = null;
+
+// Rate-limit tracking (declared here so Firebase save/load can reference them)
+const deliveryLog         = {};   // { senderKey: [timestamp,...] }
+const savedDeliveryPrefs  = {};   // { senderKey: 'inbox'|'digest'|'hold'|'notify' }
+
+/* ──────────────────────────────────────────
+   GMAIL INBOX SIMULATION
+   (In production, this calls the Gmail API
+    using gmailAccessToken)
+────────────────────────────────────────── */
+const SIMULATED_EMAILS = [
+  { id:1, from:'manager@company.com',   name:'Priya Sharma',    subject:'Q3 Performance Reviews Due',       preview:'Please complete your team reviews by Friday…', time:'9:14 AM',  category:'work',     unread:true,  color:'#4285F4' },
+  { id:2, from:'mom@gmail.com',          name:'Mom 💛',           subject:'Re: Sunday dinner plans',           preview:'Can you make it this weekend? Dad is…',        time:'8:42 AM',  category:'personal', unread:true,  color:'#34A853' },
+  { id:3, from:'hr@company.com',         name:'HR Team',          subject:'⚠ URGENT: Policy update required',   preview:'All employees must acknowledge by…',            time:'8:30 AM',  category:'work',     unread:false, color:'#EA4335' },
+  { id:4, from:'newsletter@medium.com',  name:'Medium Daily',     subject:'Today in Technology',               preview:'Your personalized reading list for…',           time:'7:55 AM',  category:'personal', unread:false, color:'#FBBC05' },
+  { id:5, from:'cto@company.com',        name:'Arjun Mehta',      subject:'Heads up — board meeting next week', preview:'Want to make sure you have the slides ready…', time:'7:30 AM',  category:'work',     unread:true,  color:'#4285F4' },
+  { id:6, from:'sales@vendor.com',       name:'SaaSVendor',       subject:'Your subscription is about to expire','preview':'Renew now and save 20%…',                  time:'6:50 AM',  category:'work',     unread:false, color:'#9E9E9E' },
+  { id:7, from:'friend@gmail.com',       name:'Ravi Kumar',       subject:'Weekend trek? 🏔️',                  preview:'Hey, a few of us are planning a trek to Coorg', time:'6:15 AM',  category:'personal', unread:true,  color:'#34A853' },
+  { id:8, from:'ops@company.com',        name:'Ops Team',         subject:'Server downtime this Saturday',     preview:'Planned maintenance window 2–4 AM…',            time:'Yesterday',category:'work',     unread:false, color:'#FF9800' },
+];
+
+function simulateFetchEmails() {
+  document.getElementById('inbox-status').textContent = '⟳ Syncing…';
+  setTimeout(() => {
+    document.getElementById('inbox-status').textContent = '✓ Synced just now';
+    state.unread = SIMULATED_EMAILS.filter(e=>e.unread).length;
+    updateUnreadBadge(state.unread);
+    renderInbox(currentFilter);
+    // Rate-limit tracking — fires after emails render
+    SIMULATED_EMAILS.forEach(e => trackDelivery(e.from, 'email'));
+  }, 900);
+}
+
+function renderInbox(filter) {
+  currentFilter = filter;
+  const list = document.getElementById('inbox-list');
+  ['all','unread','work','personal','snoozed','filtered'].forEach(f => {
+    const btn = document.getElementById('fi-'+f);
+    if (btn) { btn.style.borderColor=''; btn.style.color=''; }
+  });
+  const activeBtn = document.getElementById('fi-'+filter);
+  if (activeBtn) { activeBtn.style.borderColor='var(--teal)'; activeBtn.style.color='var(--teal)'; }
+
+  const snoozedSenders = state.snoozedAccounts.map(s=>s.email.toLowerCase());
+  const blockedSenders = state.emailFilters.map(s=>s.toLowerCase());
+
+  let emails = SIMULATED_EMAILS.map(e => {
+    const isSnoozed  = snoozedSenders.some(s => e.from.toLowerCase().includes(s) || s.includes('@'+e.from.split('@')[1]));
+    const isFiltered = blockedSenders.some(s => e.from.toLowerCase().includes(s));
+    return { ...e, isSnoozed, isFiltered };
+  });
+
+  if (filter==='unread')   emails = emails.filter(e=>e.unread);
+  if (filter==='work')     emails = emails.filter(e=>e.category==='work');
+  if (filter==='personal') emails = emails.filter(e=>e.category==='personal');
+  if (filter==='snoozed')  emails = emails.filter(e=>e.isSnoozed);
+  if (filter==='filtered') emails = emails.filter(e=>e.isFiltered);
+
+  if (!emails.length) {
+    list.innerHTML = `<div class="empty"><div class="empty-icon">📭</div><p>No emails in this view.</p></div>`;
+    return;
+  }
+
+  list.innerHTML = emails.map(e => {
+    const classes = ['email-item', e.unread?'unread':'', e.isSnoozed?'snoozed':'', e.isFiltered?'filtered':''].join(' ');
+    const statusPill = e.isSnoozed
+      ? `<span class="pill pill-snoozed">⏰ Snoozed</span>`
+      : e.isFiltered
+        ? `<span class="pill pill-filtered">🚫 Filtered</span>`
+        : `<span class="pill ${e.category==='work'?'pill-work':'pill-personal'}">${e.category==='work'?'💼 Work':'🏠 Personal'}</span>`;
+
+    return `<div class="${classes}">
+      <div class="email-sender-icon" style="background:${e.color}20;color:${e.color};font-size:14px">${e.name.charAt(0)}</div>
+      <div class="email-meta">
+        <div class="email-from">${e.name}</div>
+        <div class="email-subject" style="${e.unread?'font-weight:700;color:var(--text)':''}">${e.subject}</div>
+        <div class="email-preview">${e.preview}</div>
+        <div class="email-actions">
+          ${statusPill}
+          <button class="pill" style="background:rgba(210,153,34,.12);color:var(--warning);cursor:pointer;border:none" onclick="openSnoozeModal('${e.from}','${e.name}')">⏰ Snooze</button>
+          ${!e.isFiltered?`<button class="pill" style="background:rgba(248,81,73,.12);color:var(--danger);cursor:pointer;border:none" onclick="quickFilter('${e.from}')">🚫 Filter</button>`:''}
+        </div>
+      </div>
+      <div class="email-time">${e.time}</div>
+    </div>`;
+  }).join('');
+}
+
+function filterInbox(f) { renderInbox(f); }
+
+function quickFilter(email) {
+  if (!state.emailFilters.includes(email)) {
+    state.emailFilters.push(email);
+    state.blocked.emails++;
+    document.getElementById('stat-emails').textContent = state.blocked.emails;
+    updateFilterBadge();
+    renderInbox(currentFilter);
+    addActivity('🚫', `Filtered emails from ${email}`);
+    toast(`Filtered: ${email}`);
+    saveUserData();
+  }
+}
+
+/* ──────────────────────────────────────────
+   SNOOZE MODAL
+────────────────────────────────────────── */
+function openSnoozeModal(email, name) {
+  snoozeTarget = email;
+  document.getElementById('snooze-modal-sender').textContent = name || email;
+  document.getElementById('snooze-modal').style.display = 'flex';
+  snoozeMinutes = 60;
+  document.querySelectorAll('.snooze-opt').forEach(o=>o.classList.remove('selected'));
+}
+function selectSnoozeTime(mins, el) {
+  snoozeMinutes = mins;
+  document.querySelectorAll('.snooze-opt').forEach(o=>o.classList.remove('selected'));
+  el.classList.add('selected');
+}
+function confirmSnooze() {
+  if (!snoozeTarget) return;
+  addSnoozeEntry(snoozeTarget, snoozeMinutes);
+  document.getElementById('snooze-modal').style.display = 'none';
+}
+function addSnooze() {
+  const email = document.getElementById('snooze-email-input').value.trim();
+  const mins  = parseInt(document.getElementById('snooze-duration').value);
+  if (!email) { toast('Enter an email address first', true); return; }
+  addSnoozeEntry(email, mins);
+  document.getElementById('snooze-email-input').value = '';
+}
+function addSnoozeEntry(email, mins) {
+  if (state.snoozedAccounts.find(s=>s.email===email)) { toast('Already snoozed', true); return; }
+  const until = new Date(Date.now() + mins * 60000);
+  state.snoozedAccounts.push({ email, until, mins });
+  state.snoozed++;
+  document.getElementById('stat-snoozed').textContent = state.snoozed;
+  renderSnoozeList();
+  renderInbox(currentFilter);
+  addActivity('⏰', `Snoozed ${email} for ${formatDuration(mins)}`);
+  toast(`⏰ Snoozed ${email} for ${formatDuration(mins)}`);
+  saveUserData();
+}
+function removeSnooze(email) {
+  state.snoozedAccounts = state.snoozedAccounts.filter(s=>s.email!==email);
+  state.snoozed = state.snoozedAccounts.length;
+  document.getElementById('stat-snoozed').textContent = state.snoozed;
+  renderSnoozeList();
+  renderInbox(currentFilter);
+  toast('Snooze removed');
+  saveUserData();
+}
+function renderSnoozeList() {
+  const list = document.getElementById('snooze-list');
+  if (!state.snoozedAccounts.length) {
+    list.innerHTML = `<div class="empty"><div class="empty-icon">🔕</div><p>No accounts currently snoozed.</p></div>`;
+    return;
+  }
+  list.innerHTML = state.snoozedAccounts.map(s => `
+    <div class="list-item">
+      <div class="list-item-icon icon-warn">⏰</div>
+      <div class="list-item-text">
+        <strong>${s.email}</strong>
+        <span>Snoozed for ${formatDuration(s.mins)} — until ${s.until.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</span>
+      </div>
+      <button class="btn btn-ghost btn-sm" onclick="removeSnooze('${s.email}')">Remove</button>
+    </div>`).join('');
+}
+function formatDuration(mins) {
+  if (mins < 60) return mins + ' min';
+  if (mins < 1440) return (mins/60) + 'h';
+  return Math.round(mins/1440) + ' day' + (mins/1440>1?'s':'');
+}
+
+/* ──────────────────────────────────────────
+   EMAIL FILTERS
+────────────────────────────────────────── */
+function addEmailFilter() {
+  const val = document.getElementById('email-input').value.trim();
+  if (!val) return;
+  if (!state.emailFilters.includes(val)) {
+    state.emailFilters.push(val);
+    state.blocked.emails++;
+    document.getElementById('stat-emails').textContent = state.blocked.emails;
+    updateFilterBadge();
+    renderTags('email-tags', state.emailFilters, 'emailFilter');
+    addActivity('🚫', `Blocked sender: ${val}`);
+    toast(`Blocked: ${val}`);
+    saveUserData();
+  }
+  document.getElementById('email-input').value = '';
+}
+function addKeyword() {
+  const val = document.getElementById('keyword-input').value.trim();
+  if (!val) return;
+  if (!state.keywords.includes(val)) {
+    state.keywords.push(val);
+    renderTags('keyword-tags', state.keywords, 'keyword');
+    toast(`Keyword added: "${val}"`);
+    saveUserData();
+  }
+  document.getElementById('keyword-input').value = '';
+}
+function addMeeting() {
+  const val = document.getElementById('meeting-input').value.trim();
+  if (!val) return;
+  if (!state.meetingBlocks.includes(val)) {
+    state.meetingBlocks.push(val);
+    state.blocked.meetings++;
+    document.getElementById('stat-meetings').textContent = state.blocked.meetings;
+    renderTags('meeting-tags', state.meetingBlocks, 'meeting');
+    addActivity('📅', `Blocked meeting source: ${val}`);
+    toast(`Meeting blocked: ${val}`);
+    saveUserData();
+  }
+  document.getElementById('meeting-input').value = '';
+}
+function renderTags(containerId, items, type) {
+  const c = document.getElementById(containerId);
+  c.innerHTML = items.map((item,i) => `
+    <span class="tag">${item}<span class="remove" onclick="removeItem('${type}',${i})">×</span></span>
+  `).join('');
+}
+function removeItem(type, i) {
+  if (type==='emailFilter') { state.emailFilters.splice(i,1); renderTags('email-tags',state.emailFilters,'emailFilter'); updateFilterBadge(); }
+  if (type==='keyword')     { state.keywords.splice(i,1);     renderTags('keyword-tags',state.keywords,'keyword'); }
+  if (type==='meeting')     { state.meetingBlocks.splice(i,1); renderTags('meeting-tags',state.meetingBlocks,'meeting'); }
+  saveUserData();
+}
+function updateFilterBadge() {
+  const b = document.getElementById('filter-badge');
+  b.textContent = state.emailFilters.length;
+  b.style.display = state.emailFilters.length ? 'inline' : 'none';
+}
+function updateUnreadBadge(n) {
+  const b = document.getElementById('gmail-unread-badge');
+  b.textContent = n;
+  b.style.display = n>0 ? 'inline' : 'none';
+  if (document.getElementById('home-unread')) document.getElementById('home-unread').textContent = n;
+}
+
+/* ──────────────────────────────────────────
+   GOOGLE MEET SCHEDULE SIMULATION
+────────────────────────────────────────── */
+const SIMULATED_MEETINGS = [
+  { id:1, title:'Daily Stand-up',           time:'9:00 AM',  duration:'15m', participants:'Team of 6',     live:false, upcoming:true  },
+  { id:2, title:'Product Review — Q3 Roadmap',time:'10:30 AM',duration:'60m', participants:'12 attendees',  live:false, upcoming:true  },
+  { id:3, title:'1:1 with Manager',          time:'2:00 PM',  duration:'30m', participants:'Priya Sharma',  live:false, upcoming:false },
+  { id:4, title:'All-Hands Town Hall',       time:'4:00 PM',  duration:'60m', participants:'Entire company',live:false, upcoming:false },
+];
+
+function buildMeetSchedule() {
+  const list = document.getElementById('meet-list');
+  list.innerHTML = SIMULATED_MEETINGS.map(m => {
+    const cls = m.live ? 'live' : m.upcoming ? 'upcoming' : '';
+    return `<div class="meet-item ${cls}">
+      <div class="meet-time-col">
+        <div class="meet-time">${m.time}</div>
+        <div class="meet-duration">${m.duration}</div>
+      </div>
+      <div class="meet-info">
+        <div class="meet-title">${m.title}</div>
+        <div class="meet-participants">👥 ${m.participants}</div>
+      </div>
+      <div style="display:flex;gap:6px">
+        <button class="btn btn-ghost btn-sm" onclick="openSnoozeModal('meet:${m.id}','${m.title}')">⏰</button>
+        <button class="btn btn-danger btn-sm">🚫</button>
+      </div>
+    </div>`;
+  }).join('');
+  // Rate-limit tracking for meeting invites
+  SIMULATED_MEETINGS.forEach(m => trackDelivery('calendar@company.com', 'meeting link'));
+}
+
+/* ──────────────────────────────────────────
+   SCREEN TIME
+────────────────────────────────────────── */
+const SCREEN_APPS = [
+  { name:'Gmail',         hours:2.1, color:'#EA4335' },
+  { name:'Google Meet',  hours:1.8, color:'#4285F4' },
+  { name:'Chrome',       hours:1.4, color:'#FBBC05' },
+  { name:'Slack',        hours:0.9, color:'#E01563' },
+  { name:'Instagram',    hours:0.7, color:'#E1306C' },
+  { name:'YouTube',      hours:0.5, color:'#FF0000' },
+  { name:'WhatsApp',     hours:0.5, color:'#25D366' },
+];
+const WEEK_DATA = [5.2, 7.8, 6.4, 8.9, 7.1, 3.2, 6.7];
+const WEEK_DAYS = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+
+function buildScreenTime() {
+  const maxH = Math.max(...SCREEN_APPS.map(a=>a.hours));
+  document.getElementById('screen-bars').innerHTML = SCREEN_APPS.map(a => `
+    <div class="screen-bar-row">
+      <div class="screen-bar-label">${a.name}</div>
+      <div class="screen-bar-track"><div class="screen-bar-fill" style="width:${Math.round(a.hours/maxH*100)}%;background:${a.color}"></div></div>
+      <div class="screen-bar-value">${a.hours}h</div>
+    </div>`).join('');
+
+  const weekMax = Math.max(...WEEK_DATA);
+  document.getElementById('screen-week-chart').innerHTML = WEEK_DATA.map((h,i) => `
+    <div style="flex:1;background:${h===weekMax?'var(--teal)':'var(--teal-dim)'};border-radius:4px 4px 0 0;height:${Math.round(h/weekMax*100)}%;display:flex;align-items:flex-end;justify-content:center;padding-bottom:3px">
+      <span style="font-size:9px;color:#0D1117;font-weight:700">${h}</span>
+    </div>`).join('');
+  document.getElementById('screen-week-labels').innerHTML = WEEK_DAYS.map(d=>`<div style="flex:1;text-align:center">${d}</div>`).join('');
+}
+
+/* ──────────────────────────────────────────
+   MOOD ANALYSIS
+────────────────────────────────────────── */
+const MOOD_COLORS = { 5:'var(--safe)', 4:'var(--teal)', 3:'var(--warning)', 2:'var(--orange)', 1:'var(--danger)' };
+
+function selectMood(emoji, label, score, el) {
+  state.currentMood = { emoji, label, score };
+  document.querySelectorAll('.mood-btn').forEach(b=>b.classList.remove('selected'));
+  el.classList.add('selected');
+}
+
+function logMood() {
+  if (!state.currentMood) { toast('Select a mood first', true); return; }
+  const note = document.getElementById('mood-notes').value.trim();
+  const entry = { ...state.currentMood, note, time: new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}), date: new Date() };
+  state.moodLog.unshift(entry);
+  renderMoodLog();
+  buildMoodChart();
+  updateHomeMood(entry);
+  generateAIMoodInsight(entry);
+  document.getElementById('mood-notes').value = '';
+  document.querySelectorAll('.mood-btn').forEach(b=>b.classList.remove('selected'));
+  state.currentMood = null;
+  toast(`Mood logged: ${entry.emoji} ${entry.label}`);
+  saveUserData();
+}
+
+function updateHomeMood(entry) {
+  document.getElementById('home-mood-emoji').textContent = entry.emoji;
+  document.getElementById('home-mood-label').textContent = entry.label;
+  const burnout = Math.max(0, Math.round(100 - entry.score * 15 + state.blocked.emails * 3));
+  state.burnoutPct = Math.min(100, burnout);
+  document.getElementById('home-burnout-pct').textContent = burnout + '%';
+  const bar = document.getElementById('home-burnout-bar');
+  bar.style.width = burnout + '%';
+  bar.style.background = burnout < 30 ? 'var(--safe)' : burnout < 60 ? 'var(--warning)' : 'var(--danger)';
+}
+
+function generateAIMoodInsight(entry) {
+  const card = document.getElementById('ai-mood-insight');
+  const text  = document.getElementById('ai-mood-text');
+  card.style.display = 'block';
+  text.textContent = 'Analyzing your patterns…';
+
+  const insights = {
+    5: `You're feeling excellent today! Your current Gmail workload (${state.blocked.emails} filtered emails) and ${state.snoozed} snoozed accounts are helping you maintain focus. Keep this momentum — your patterns show a strong work-life balance.`,
+    4: `Good energy today. Your inbox has ${state.unread} unread emails, which is manageable. Consider scheduling a focus block this afternoon to stay productive without burnout. No early warning signs detected.`,
+    3: `You're feeling neutral — often a signal that mental fatigue is building. ${state.blocked.emails > 2 ? 'Your email filters are working hard.' : 'Consider adding more email filters to reduce inbox noise.'} A 25-minute focus session could help reset your concentration.`,
+    2: `Your mood is low today. This correlates with ${state.unread} unread emails and ${state.blocked.meetings} meeting notifications. AI recommends: snooze non-critical senders, take a 10-minute break, and enable Focus Mode for the next hour.`,
+    1: `You're exhausted — this is an early burnout signal. 🚨 Your screen time and inbox pressure are elevated. AI strongly recommends activating Calming Mode now, setting quiet hours tonight, and limiting screen time. Consider taking a full lunch break away from screens.`,
+  };
+  setTimeout(()=>{ text.textContent = insights[entry.score]; }, 800);
+
+  // Update burnout risk badge
+  const newRisk = entry.score <= 2 ? 'HIGH' : entry.score === 3 ? 'MED' : 'OK';
+  const badge = document.getElementById('risk-badge');
+  badge.textContent = newRisk;
+  badge.style.background = entry.score <= 2 ? 'var(--danger)' : entry.score === 3 ? 'var(--warning)' : 'var(--safe)';
+}
+
+function renderMoodLog() {
+  const log = document.getElementById('mood-log');
+  if (!state.moodLog.length) { log.innerHTML = `<div class="empty"><div class="empty-icon">📝</div><p>No mood entries yet today.</p></div>`; return; }
+  log.innerHTML = state.moodLog.map(e => `
+    <div class="list-item">
+      <div class="list-item-icon" style="background:${MOOD_COLORS[e.score]}20;font-size:18px">${e.emoji}</div>
+      <div class="list-item-text">
+        <strong>${e.label} ${e.note ? '— <span style="font-weight:400;color:var(--muted)">' + e.note + '</span>' : ''}</strong>
+        <span>${e.time}</span>
+      </div>
+      <div style="width:28px;height:28px;border-radius:50%;background:${MOOD_COLORS[e.score]}20;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:${MOOD_COLORS[e.score]}">${e.score}</div>
+    </div>`).join('');
+}
+
+function buildMoodChart() {
+  const days = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+  const scores = [4, 3, 4, 2, 4, 5, state.moodLog[0]?.score || 4];
+  const chart  = document.getElementById('mood-chart');
+  const labels = document.getElementById('mood-chart-labels');
+  if (!chart) return;
+  chart.innerHTML = scores.map((s,i) => `
+    <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px">
+      <span style="font-size:14px">${s>=4?'😊':s>=3?'😐':'😔'}</span>
+      <div style="flex:1;width:100%;background:${MOOD_COLORS[s]}20;border-radius:4px 4px 0 0;min-height:${s*12}px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:2px">
+        <span style="font-size:9px;color:${MOOD_COLORS[s]};font-weight:700">${s}</span>
+      </div>
+    </div>`).join('');
+  labels.innerHTML = days.map(d=>`<div style="flex:1;text-align:center">${d}</div>`).join('');
+}
+
+/* ──────────────────────────────────────────
+   BURNOUT PREDICTOR
+────────────────────────────────────────── */
+let stressIndex = 20;
+
+function updateRiskUI(score) {
+  stressIndex = Math.max(0, Math.min(100, score));
+  const ring  = document.getElementById('risk-ring');
+  const label = document.getElementById('risk-score');
+  const summary = document.getElementById('risk-summary');
+  if (!ring) return;
+  const offset = 327 - (327 * stressIndex / 100);
+  ring.style.strokeDashoffset = offset;
+  label.textContent = stressIndex;
+  const bands = [
+    { max:30,  color:'var(--safe)',    label:'LOW RISK',      bg:'rgba(63,185,80,.15)',   text:'Your digital patterns look healthy. No early warning signs detected.' },
+    { max:60,  color:'var(--warning)', label:'MODERATE RISK', bg:'rgba(210,153,34,.15)',  text:'Some stress signals detected. Consider a focus break and snoozing non-critical emails.' },
+    { max:80,  color:'var(--orange)',  label:'HIGH RISK',     bg:'rgba(249,115,22,.15)',  text:'Elevated stress detected. Recommend: activate Focus Mode, limit meetings, take a proper break.' },
+    { max:101, color:'var(--danger)',  label:'BURNOUT RISK',  bg:'rgba(248,81,73,.15)',   text:'Critical burnout signals detected. Immediate action recommended: activate Calming Mode and rest.' },
+  ];
+  const band = bands.find(b=>stressIndex<b.max) || bands[3];
+  ring.style.stroke = band.color;
+  label.style.color  = band.color;
+  document.getElementById('risk-overview-card').style.borderColor = band.color;
+  const pill = document.getElementById('risk-level-pill');
+  pill.textContent = band.label;
+  pill.style.background = band.bg;
+  pill.style.color = band.color;
+  summary.textContent = band.text;
+  if (summary) document.getElementById('risk-last-check').textContent = 'just now';
+
+  const rb = document.getElementById('risk-badge');
+  rb.textContent = stressIndex >= 80 ? 'HIGH' : stressIndex >= 60 ? 'MED' : 'OK';
+  rb.style.background = stressIndex >= 80 ? 'var(--danger)' : stressIndex >= 60 ? 'var(--warning)' : 'var(--safe)';
+}
+
+function runBurnoutDiagnosis() {
+  const flags = [];
+  let score = stressIndex;
+  if (document.getElementById('chk-overwhelmed').checked) { flags.push('overwhelmed'); score += 18; }
+  if (document.getElementById('chk-sleep').checked)       { flags.push('poor sleep');   score += 15; }
+  if (document.getElementById('chk-meals').checked)       { flags.push('skipping meals');score += 10; }
+  if (document.getElementById('chk-anxiety').checked)     { flags.push('anxiety');       score += 14; }
+  if (document.getElementById('chk-focus').checked)       { flags.push('focus issues');  score += 12; }
+  if (document.getElementById('chk-irritable').checked)   { flags.push('irritability');  score += 10; }
+
+  score += state.blocked.emails * 2 + state.blocked.meetings * 3;
+  updateRiskUI(Math.min(100, score));
+  addDiagnosisLog(Math.min(100, score), flags);
+
+  if (score >= 80) { setTimeout(()=>triggerCalming('High burnout risk detected by AI analysis'), 1200); }
+  else toast(`AI analysis complete — Stress Index: ${Math.min(100, score)}`);
+
+  ['chk-overwhelmed','chk-sleep','chk-meals','chk-anxiety','chk-focus','chk-irritable'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.checked = false;
+  });
+}
+
+function addDiagnosisLog(score, flags) {
+  const log = document.getElementById('diagnosis-log');
+  if (!log) return;
+  const empty = log.querySelector('.empty'); if (empty) empty.remove();
+  const now = new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+  const band = score >= 80 ? 'BURNOUT' : score >= 60 ? 'HIGH' : score >= 30 ? 'MODERATE' : 'LOW';
+  const color = score >= 80 ? 'var(--danger)' : score >= 60 ? 'var(--orange)' : score >= 30 ? 'var(--warning)' : 'var(--safe)';
+  const detail = flags.length ? flags.join(', ') : 'routine check — all clear';
+  const item = document.createElement('div');
+  item.className = 'list-item';
+  item.innerHTML = `<div class="list-item-icon icon-teal" style="font-size:16px">🩺</div>
+    <div class="list-item-text"><strong>Stress Index <span style="color:${color}">${score}</span> (${band}) — ${detail}</strong><span>${now}</span></div>`;
+  log.prepend(item);
+}
+
+/* ──────────────────────────────────────────
+   CALMING MODE
+────────────────────────────────────────── */
+function triggerCalmingNow() {
+  if (calmingActive) endCalming();
+  else triggerCalming('Manually triggered');
+}
+function triggerCalming(reason) {
+  calmingActive = true;
+  const banner   = document.getElementById('calming-banner');
+  const statusT  = document.getElementById('calming-status-text');
+  const subT     = document.getElementById('calming-sub-text');
+  const btn      = document.getElementById('calming-btn');
+  statusT.textContent = '🟢 Autonomous calming active';
+  subT.textContent    = reason;
+  btn.textContent     = 'End calming';
+  banner.style.background = 'linear-gradient(135deg, var(--teal), var(--teal-dim))';
+  addCalmingLog(reason);
+  toast('🌊 Autonomous calming activated');
+  if (document.getElementById('step-focus').checked && !state.focusActive) toggleFocus();
+  if (document.getElementById('step-breathing').checked) startBreathing();
+  if (document.getElementById('step-message').checked) addActivity('💬', 'Sent gentle reminder: it is okay to pause and breathe.');
+  if (document.getElementById('step-queue').checked) addActivity('📥', 'Non-urgent Gmail and calls queued until calming ends');
+}
+function endCalming() {
+  calmingActive = false;
+  const banner = document.getElementById('calming-banner');
+  document.getElementById('calming-status-text').textContent = 'Autonomous calming is on standby';
+  document.getElementById('calming-sub-text').textContent    = 'Will activate if stress signals are detected';
+  document.getElementById('calming-btn').textContent         = 'Trigger now';
+  banner.style.background = 'linear-gradient(135deg, var(--teal-dim), var(--teal))';
+  stopBreathing();
+  updateRiskUI(Math.max(0, stressIndex - 25));
+  toast('Calming session ended');
+}
+function addCalmingLog(reason) {
+  const log = document.getElementById('calming-log');
+  if (!log) return;
+  const empty = log.querySelector('.empty'); if (empty) empty.remove();
+  const now = new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+  const item = document.createElement('div');
+  item.className = 'list-item';
+  item.innerHTML = `<div class="list-item-icon icon-teal">🌊</div>
+    <div class="list-item-text"><strong>${reason}</strong><span>${now}</span></div>`;
+  log.prepend(item);
+}
+function startBreathing() {
+  const card   = document.getElementById('breathing-card');
+  const circle = document.getElementById('breathing-circle');
+  if (!card||!circle) return;
+  card.style.display = 'block';
+  let phase = 'in';
+  applyPhase(phase, circle);
+  breathingInterval = setInterval(()=>{ phase = phase==='in'?'out':'in'; applyPhase(phase, circle); }, 4000);
+}
+function applyPhase(p, c) {
+  c.style.transform = p==='in' ? 'scale(1.4)' : 'scale(0.8)';
+  c.textContent      = p==='in' ? 'Breathe in' : 'Breathe out';
+}
+function stopBreathing() {
+  if (breathingInterval) clearInterval(breathingInterval);
+  breathingInterval = null;
+  const card = document.getElementById('breathing-card');
+  const circle = document.getElementById('breathing-circle');
+  if (card) card.style.display = 'none';
+  if (circle) { circle.style.transform = 'scale(1)'; circle.textContent = 'Breathe in'; }
+}
+
+/* ──────────────────────────────────────────
+   FOCUS MODE
+────────────────────────────────────────── */
+function toggleFocus() {
+  if (state.focusActive) {
+    clearInterval(state.focusInterval);
+    state.focusActive = false;
+    document.getElementById('focus-status-text').textContent = 'Focus mode is off';
+    document.getElementById('focus-sub-text').textContent    = 'Start a session to shield yourself';
+    document.getElementById('focus-btn').textContent         = 'Start session';
+    document.getElementById('focus-timer-display').style.display = 'none';
+    addActivity('✅', `Focus session ended (${state.focusDuration} min)`);
+  } else {
+    const custom = parseInt(document.getElementById('custom-duration')?.value);
+    if (custom > 0) state.focusDuration = custom;
+    state.focusRemaining = state.focusDuration * 60;
+    state.focusActive = true;
+    document.getElementById('focus-btn').textContent         = 'End session';
+    document.getElementById('focus-timer-display').style.display = 'block';
+    document.getElementById('focus-status-text').textContent = '🧘 Focus mode is ON';
+    document.getElementById('focus-sub-text').textContent    = 'All distractions blocked';
+    addActivity('🧘', `Focus session started (${state.focusDuration} min)`);
+    state.focusInterval = setInterval(()=>{
+      state.focusRemaining--;
+      const m = Math.floor(state.focusRemaining/60), s = state.focusRemaining%60;
+      document.getElementById('focus-timer-display').textContent = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+      if (state.focusRemaining <= 0) { toggleFocus(); toast('Focus session complete! 🎉'); }
+    }, 1000);
+    const h = Math.floor((state.focusToday * 60 + state.focusDuration) / 60);
+    const m = (state.focusToday * 60 + state.focusDuration) % 60;
+    document.getElementById('stat-focus').textContent = `${h}h${m>0?m+'m':''}`;
+  }
+}
+function setDuration(mins, el) {
+  state.focusDuration = mins;
+  state.focusRemaining = mins * 60;
+  document.querySelectorAll('#page-focus .btn').forEach(b=>{ if(b!==document.getElementById('focus-btn')) b.style.borderColor=''; });
+  el.style.borderColor = 'var(--teal)';
+}
+
+/* ──────────────────────────────────────────
+   QUIET HOURS
+────────────────────────────────────────── */
+function addSchedule() {
+  const label = document.getElementById('sched-label').value.trim();
+  const start = document.getElementById('sched-start').value.trim();
+  const end   = document.getElementById('sched-end').value.trim();
+  if (!label||!start||!end) { toast('Fill in all schedule fields', true); return; }
+  state.schedules.push({ label, start, end });
+  renderSchedules();
+  document.getElementById('sched-label').value = '';
+  document.getElementById('sched-start').value = '';
+  document.getElementById('sched-end').value   = '';
+  toast(`Quiet window added: ${label}`);
+  saveUserData();
+}
+function renderSchedules() {
+  const list = document.getElementById('schedule-list');
+  if (!state.schedules.length) { list.innerHTML = `<div class="empty"><div class="empty-icon">🌙</div><p>No quiet windows set.</p></div>`; return; }
+  list.innerHTML = state.schedules.map((s,i) => `
+    <div class="schedule-slot">
+      <div class="time">${s.start} – ${s.end}</div>
+      <div class="label">${s.label}</div>
+      <button class="btn btn-danger btn-sm" onclick="removeSchedule(${i})">Remove</button>
+    </div>`).join('');
+}
+function removeSchedule(i) {
+  state.schedules.splice(i,1);
+  renderSchedules();
+  toast('Quiet window removed');
+  saveUserData();
+}
+
+/* ──────────────────────────────────────────
+   ACTIVITY LOG
+────────────────────────────────────────── */
+function addActivity(icon, text) {
+  const log = document.getElementById('activity-log');
+  if (!log) return;
+  const empty = log.querySelector('.empty'); if (empty) empty.remove();
+  const now = new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+  const item = document.createElement('div');
+  item.className = 'list-item';
+  item.innerHTML = `<div class="list-item-icon icon-teal">${icon}</div>
+    <div class="list-item-text"><strong style="font-weight:400">${text}</strong><span>${now}</span></div>`;
+  log.prepend(item);
+  const items = log.querySelectorAll('.list-item');
+  if (items.length > 12) items[items.length-1].remove();
+}
+
+/* ──────────────────────────────────────────
+   NAVIGATION
+────────────────────────────────────────── */
+function showPage(id, btn) {
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  const page = document.getElementById('page-'+id);
+  if (page) page.classList.add('active');
+  if (btn) btn.classList.add('active');
+}
+
+/* ──────────────────────────────────────────
+   CLOCK + LOCATION
+────────────────────────────────────────── */
+function startClock() {
+  function tick() {
+    const now = new Date();
+    const timeEl = document.getElementById('loc-time');
+    if (timeEl) timeEl.textContent = now.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  }
+  tick();
+  setInterval(tick, 1000);
+
+  if (navigator.geolocation) {
+    navigator.geolocation.getCurrentPosition(pos => {
+      const lat = pos.coords.latitude, lon = pos.coords.longitude;
+      fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json`)
+        .then(r=>r.json())
+        .then(data => {
+          const city = data.address.city || data.address.town || data.address.village || '';
+          const country = data.address.country || '';
+          document.getElementById('loc-text').textContent = `${city}${city&&country?', ':''}${country}`;
+          document.getElementById('loc-icon').textContent = '📍';
+        })
+        .catch(()=>{ document.getElementById('loc-text').textContent = 'Location unavailable'; });
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      document.getElementById('loc-tz').textContent = tz;
+    }, ()=>{ document.getElementById('loc-text').textContent = 'Location permission denied'; });
+  }
+}
+
+/* ──────────────────────────────────────────
+   TOAST
+────────────────────────────────────────── */
+let toastTimer = null;
+function toast(msg, isError = false) {
+  const el = document.getElementById('toast');
+  const msgEl = document.getElementById('toast-msg');
+  const iconEl = document.getElementById('toast-icon');
+  clearTimeout(toastTimer);
+  msgEl.textContent = msg;
+  iconEl.textContent = isError ? '⚠️' : '✅';
+  el.classList.toggle('error', isError);
+  el.classList.add('show');
+  toastTimer = setTimeout(()=>el.classList.remove('show'), 3200);
+}
+
+/* ──────────────────────────────────────────
+   RATE-LIMIT DETECTION & DELIVERY PREFERENCES
+   Fires when a sender delivers >3 messages
+   (email or meeting link) within 2 minutes.
+────────────────────────────────────────── */
+const RATE_WINDOW_MS  = 2 * 60 * 1000;   // 2 minutes
+const RATE_THRESHOLD  = 3;                // more than 3
+
+// deliveryLog and savedDeliveryPrefs declared above with app state
+
+// Call this whenever a meeting link or email arrives from `sender`
+// type = 'email' | 'meeting link'
+function trackDelivery(sender, type) {
+  const key = sender.toLowerCase().trim();
+  const now = Date.now();
+
+  if (!deliveryLog[key]) deliveryLog[key] = [];
+  // prune timestamps outside the 2-min window
+  deliveryLog[key] = deliveryLog[key].filter(t => now - t < RATE_WINDOW_MS);
+  deliveryLog[key].push(now);
+
+  const count = deliveryLog[key].length;
+
+  if (count > RATE_THRESHOLD) {
+    // If a preference is already saved, apply it silently
+    if (savedDeliveryPrefs[key]) {
+      applyDeliveryPref(key, savedDeliveryPrefs[key], count, type, false);
+    } else {
+      // Show the modal to ask the user
+      openDeliveryModal(sender, key, count, type);
+    }
+  }
+}
+
+let deliveryModalState = { senderKey: '', type: '', count: 0, chosenPref: null };
+
+function openDeliveryModal(sender, key, count, type) {
+  deliveryModalState = { senderKey: key, type, count, chosenPref: null };
+  document.getElementById('delivery-modal-sender').textContent = sender;
+  document.getElementById('delivery-modal-count').textContent  = count + '+';
+  document.getElementById('delivery-modal-type').textContent   = type === 'email' ? 'emails' : 'meeting invites';
+  document.getElementById('delivery-confirm-btn').disabled = true;
+  document.getElementById('delivery-remember-chk').checked = false;
+  // Reset selections
+  document.querySelectorAll('.delivery-opt').forEach(o => o.classList.remove('selected'));
+  document.getElementById('delivery-modal').style.display = 'flex';
+}
+
+function selectDelivery(pref, el) {
+  deliveryModalState.chosenPref = pref;
+  document.querySelectorAll('.delivery-opt').forEach(o => o.classList.remove('selected'));
+  el.classList.add('selected');
+  document.getElementById('delivery-confirm-btn').disabled = false;
+}
+
+function confirmDelivery() {
+  const { senderKey, type, count, chosenPref } = deliveryModalState;
+  if (!chosenPref) return;
+
+  const remember = document.getElementById('delivery-remember-chk').checked;
+  if (remember) {
+    savedDeliveryPrefs[senderKey] = chosenPref;
+    saveUserData();
+  }
+
+  applyDeliveryPref(senderKey, chosenPref, count, type, true);
+  document.getElementById('delivery-modal').style.display = 'none';
+}
+
+function dismissDeliveryModal() {
+  document.getElementById('delivery-modal').style.display = 'none';
+  toast('Delivery preference skipped — messages delivered normally.');
+}
+
+const DELIVERY_LABELS = {
+  inbox:  { icon:'📥', label:'Delivered to inbox normally',        activity:'📥 High-frequency sender delivered to inbox' },
+  digest: { icon:'📋', label:'Batched into hourly digest',         activity:'📋 Batched into hourly digest' },
+  hold:   { icon:'🗄️', label:'Held in queue — release when ready', activity:'🗄️ Messages held in queue for manual release' },
+  notify: { icon:'🔕', label:'Silent notify only — no interruptions',activity:'🔕 Silent-notify mode applied for flood sender' },
+};
+
+function applyDeliveryPref(senderKey, pref, count, type, showToast) {
+  const d = DELIVERY_LABELS[pref];
+  const typeLabel = type === 'email' ? 'emails' : 'meeting invites';
+  if (showToast) toast(`${d.icon} ${d.label} for ${senderKey}`);
+  addActivity(d.icon, `${senderKey} — ${count}+ ${typeLabel} in 2 min → ${d.activity}`);
+  showRateLimitBanner(senderKey, pref, count, typeLabel);
+}
+
+function showRateLimitBanner(sender, pref, count, typeLabel) {
+  // Insert a dismissable banner in the Gmail inbox
+  const existingBanner = document.getElementById('rate-limit-banner');
+  if (existingBanner) existingBanner.remove();
+
+  const PREF_TEXT = {
+    inbox:  'delivering normally',
+    digest: 'batching into hourly digest',
+    hold:   'holding in queue',
+    notify: 'silent notify only',
+  };
+
+  const banner = document.createElement('div');
+  banner.id = 'rate-limit-banner';
+  banner.className = 'rate-limit-banner';
+  banner.innerHTML = `
+    <span style="font-size:16px">⚡</span>
+    <span style="flex:1"><strong>${sender}</strong> sent ${count}+ ${typeLabel} in 2 min — now <strong>${PREF_TEXT[pref]}</strong>.
+      <button onclick="changeDeliveryPref('${sender}','${sender.toLowerCase().trim()}','${typeLabel.replace('emails','email').replace('meeting invites','meeting link')}')"
+        style="background:none;border:none;color:var(--teal);cursor:pointer;font-size:12px;text-decoration:underline;padding:0;margin-left:6px">Change</button>
+    </span>
+    <span onclick="this.parentElement.remove()" style="cursor:pointer;color:var(--muted);font-size:16px;padding:0 2px">×</span>`;
+
+  const inboxList = document.getElementById('inbox-list');
+  if (inboxList) inboxList.parentElement.insertBefore(banner, inboxList);
+}
+
+function changeDeliveryPref(sender, key, type) {
+  openDeliveryModal(sender, key, (deliveryLog[key]||[]).length, type);
+}
+
+/* ──────────────────────────────────────────
+   BOOT
+────────────────────────────────────────── */
+
+/* ── Expose functions to global scope for HTML onclick handlers ──
+   Must be at module level (not inside DOMContentLoaded) so they're
+   available the instant the HTML buttons are clicked. ── */
+window.addEmailFilter      = addEmailFilter;
+window.addKeyword          = addKeyword;
+window.addMeeting          = addMeeting;
+window.addSchedule         = addSchedule;
+window.addSnooze           = addSnooze;
+window.changeDeliveryPref  = changeDeliveryPref;
+window.confirmDelivery     = confirmDelivery;
+window.confirmSnooze       = confirmSnooze;
+window.dismissDeliveryModal= dismissDeliveryModal;
+window.doEmailSignIn       = doEmailSignIn;
+window.doEmailSignUp       = doEmailSignUp;
+window.doGoogleSignIn      = doGoogleSignIn;
+window.doSignOut           = doSignOut;
+window.filterInbox         = filterInbox;
+window.logMood             = logMood;
+window.openSnoozeModal     = openSnoozeModal;
+window.quickFilter         = quickFilter;
+window.removeItem          = removeItem;
+window.removeSchedule      = removeSchedule;
+window.removeSnooze        = removeSnooze;
+window.runBurnoutDiagnosis = runBurnoutDiagnosis;
+window.selectDelivery      = selectDelivery;
+window.selectMood          = selectMood;
+window.selectSnoozeTime    = selectSnoozeTime;
+window.setDuration         = setDuration;
+window.showPage            = showPage;
+window.simulateFetchEmails = simulateFetchEmails;
+window.stopBreathing       = stopBreathing;
+window.switchTab           = switchTab;
+window.toggleFocus         = toggleFocus;
+window.triggerCalmingNow   = triggerCalmingNow;
+
+window.addEventListener('DOMContentLoaded', () => {
+  updateRiskUI(20);
+  initFirebase();
+});
+</script>
+</body>
+</html>
